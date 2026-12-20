@@ -1,0 +1,24 @@
+# Render Blueprint for the API. Secrets are not stored here: Render asks for them in its dashboard.
+services:
+  - type: web
+    name: plugin-platform-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build:sdk && npm run build:plugins && npm run build:api
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /api/plugins
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: MONGODB_DB
+        value: plugin-platform
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

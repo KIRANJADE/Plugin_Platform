@@ -7,7 +7,7 @@ A host application with a plugin system: a React shell, a NestJS API and MongoDB
 
 Any plugin can be enabled or disabled at runtime from the UI. The state is saved on the server. A disabled plugin renders no UI and runs no backend logic. If one plugin fails, the shell and the other plugin keep working.
 
-> Status: backend, plugins, web shell, tests and CI are done and pass locally. **Not done yet:** deploy workflows, live URLs, and a check against a real MongoDB Atlas cluster in a browser.
+> Status: backend, plugins, web shell, tests and CI are done and pass locally and run against Atlas. Deployment config is ready; **live URLs are not filled in until the first deploy.**
 
 ## Docs
 
@@ -70,7 +70,23 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same steps on every push.
 
 ## Deployment, live URLs, costs and teardown
 
-Not done yet. The owner has no AWS account, so the planned target is the fallback allowed by the brief: web on Vercel, API on Render, database on MongoDB Atlas M0. This README will state that plainly, list the live URLs, what keeps billing, and the exact teardown steps once deployed.
+Target (the brief's fallback, because there is no AWS account): web on **Vercel**, API on **Render**, database on **MongoDB Atlas M0**. All three have a free tier. This is not AWS.
+
+Config in the repo: `vercel.json` (web build and SPA routing) and `render.yaml` (API Blueprint). Secrets are never in the repo; they are set in each dashboard.
+
+Steps, in this order:
+
+1. **Atlas**: Network Access allows `0.0.0.0/0` (Render's free tier has no fixed IP). Keep your connection string private.
+2. **Render**: New, Blueprint, pick this repo. It reads `render.yaml`. Set `MONGODB_URI` (your Atlas string) and `CORS_ORIGINS` (the Vercel URL, set after step 3; a temporary value is fine first). Deploy, then note the API URL.
+3. **Vercel**: Add New Project, import this repo, keep the root directory as the repo root (settings come from `vercel.json`). Add the environment variable `VITE_API_BASE_URL` = `<Render API URL>/api`. Deploy, then note the web URL.
+4. **Render again**: set `CORS_ORIGINS` to the exact Vercel URL (no trailing slash) and redeploy.
+5. **Data**: run `npm run seed -w @platform/api` once with `MONGODB_URI` set (it is optional sample data and safe to repeat).
+
+Live URLs: _to be filled in after the first deploy._
+
+Costs and limits: Vercel Hobby, Render Free and Atlas M0 are free. The Render free service sleeps after about 15 minutes idle, so the first request after a pause takes around a minute.
+
+Teardown: delete the Render service, delete the Vercel project, then drop the database or the Atlas cluster.
 
 ## Known limits
 
