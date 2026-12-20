@@ -16,6 +16,8 @@ services:
         value: production
       - key: LOG_LEVEL
         value: info
+      - key: ENABLE_SWAGGER
+        value: 'true'
       - key: MONGODB_DB
         value: plugin-platform
       - key: MONGODB_URI

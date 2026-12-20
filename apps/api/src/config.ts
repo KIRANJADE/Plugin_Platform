@@ -18,6 +18,11 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   PLUGINS_DIR: z.string().optional(),
   MONGODB_DB: z.string().min(1).default('plugin-platform'),
+  /** API docs at /api/docs. Off in production unless set to "true". */
+  ENABLE_SWAGGER: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
 });
 
 export type AppConfig = z.infer<typeof schema>;

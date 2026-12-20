@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   const app = await createApp({
     host,
     corsOrigins: config.CORS_ORIGINS,
-    swagger: config.NODE_ENV !== 'production',
+    swagger: config.ENABLE_SWAGGER ?? config.NODE_ENV !== 'production',
     trustProxy: config.NODE_ENV === 'production',
   });
   app.enableShutdownHooks();
