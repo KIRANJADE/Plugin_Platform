@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import { PLATFORM_API_VERSION } from '@platform/plugin-sdk';
+
+const schema = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  MONGODB_URI: z.string().min(1),
+  CORS_ORIGINS: z
+    .string()
+    .default('http://localhost:5173')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ),
+  PLATFORM_API_VERSION: z.coerce.number().int().default(PLATFORM_API_VERSION),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  PLUGINS_DIR: z.string().optional(),
+  MONGODB_DB: z.string().min(1).default('plugin-platform'),
+});
+
+export type AppConfig = z.infer<typeof schema>;
+
+/** Reads and validates env. On failure it names the bad keys only, never their values. */
+export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    const keys = [...new Set(result.error.issues.map((i) => i.path.join('.')))].join(', ');
+    throw new Error(`Invalid configuration. Check these environment variables: ${keys}`);
+  }
+  return result.data;
+}

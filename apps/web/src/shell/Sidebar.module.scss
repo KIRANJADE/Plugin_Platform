@@ -1,0 +1,87 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 17rem;
+  flex-shrink: 0;
+  margin: 1rem 0 1rem 1rem;
+  padding: 1rem 0.9rem;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  position: sticky;
+  top: 1rem;
+  height: calc(100vh - 2rem);
+  align-self: flex-start;
+  overflow-y: auto;
+
+  @media (max-width: 860px) {
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    margin: 0;
+    height: 100%;
+    max-width: 85vw;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 0.25s ease,
+      visibility 0.25s;
+
+    &.open {
+      transform: translateX(0);
+      visibility: visible;
+    }
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem 0.6rem 1rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #1f2430;
+}
+
+.section {
+  margin: 1.1rem 0.6rem 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.95rem;
+
+  &:hover {
+    background: #f3f5f8;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+  }
+}
+
+.current,
+.current:hover {
+  background: var(--dark);
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(43, 47, 54, 0.3);
+}

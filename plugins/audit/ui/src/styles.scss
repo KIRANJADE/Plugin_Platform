@@ -1,0 +1,138 @@
+$border: var(--border, #e8ebf0);
+$accent: #2b2f36;
+$danger: #b42318;
+$muted: var(--muted, #7b809a);
+$text: var(--text, #344767);
+
+.audit {
+  font-family: system-ui, sans-serif;
+  color: $text;
+  display: grid;
+  gap: 1rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: $accent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.8rem 0.6rem;
+    border-top: 1px solid $border;
+    vertical-align: top;
+    font-weight: 400;
+  }
+
+  thead th {
+    border-top: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: $muted;
+  }
+
+  tbody th {
+    font-weight: 600;
+    color: #1f2430;
+    overflow-wrap: anywhere;
+  }
+
+  tbody tr:hover {
+    background: #f3f5f8;
+  }
+}
+
+.body-cell {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 12rem;
+}
+
+.date-cell {
+  white-space: nowrap;
+  color: $muted;
+  font-size: 0.9rem;
+}
+
+.error-box {
+  color: $danger;
+}
+
+.empty {
+  color: $muted;
+}
+
+.toolbar {
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.search {
+  flex: 1;
+  min-width: 10rem;
+  max-width: 22rem;
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: $muted;
+
+  .pager-info {
+    margin-right: auto;
+  }
+
+  .pager-size {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  select {
+    font: inherit;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid #d0d5dd;
+    border-radius: 6px;
+  }
+
+  button.secondary {
+    background: #eef0f4;
+    color: $text;
+    padding: 0.35rem 0.8rem;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "audit",
+  "name": "Audit Trail",
+  "version": "1.0.0",
+  "apiVersion": "1.x",
+  "description": "Records note events and shows the latest 20",
+  "ui": { "entry": "/plugins/audit/index.js" },
+  "backend": { "entry": "plugins/audit/api" },
+  "permissions": ["storage:own", "http:routes", "events:subscribe:note.created"],
+  "publishedEvents": [],
+  "subscribedEvents": ["note.created"]
+}

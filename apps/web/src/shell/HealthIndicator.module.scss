@@ -1,0 +1,30 @@
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--card);
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #98a2b3;
+}
+
+.ok .dot {
+  background: #12b76a;
+}
+
+.degraded .dot {
+  background: #f79009;
+}
+
+.down .dot {
+  background: #f04438;
+}

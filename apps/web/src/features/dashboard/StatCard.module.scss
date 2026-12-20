@@ -1,0 +1,78 @@
+.card {
+  position: relative;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.9rem 1.1rem;
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+
+  &:hover {
+    box-shadow: 0 12px 28px rgba(31, 36, 48, 0.18);
+    transform: translateY(-2px);
+  }
+}
+
+.blue:hover .icon {
+  background: linear-gradient(145deg, #4a90e2, var(--blue));
+  box-shadow: 0 6px 14px rgba(47, 91, 234, 0.4);
+}
+
+.green:hover .icon {
+  background: linear-gradient(145deg, #5cc46a, var(--green));
+  box-shadow: 0 6px 14px rgba(67, 160, 71, 0.4);
+}
+
+.orange:hover .icon {
+  background: linear-gradient(145deg, #ffb74d, var(--amber));
+  box-shadow: 0 6px 14px rgba(251, 140, 0, 0.4);
+}
+
+.red:hover .icon {
+  background: linear-gradient(145deg, #ef6b63, var(--red));
+  box-shadow: 0 6px 14px rgba(229, 57, 53, 0.4);
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.label {
+  margin: 0;
+  color: var(--muted);
+}
+
+.value {
+  margin: 0.15rem 0 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #1f2430;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin-top: -1.6rem;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #3a3f48, var(--dark));
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(43, 47, 54, 0.35);
+  transition: background 0.2s ease;
+}
+
+.footer {
+  margin: 0.8rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+
+  strong {
+    font-weight: 700;
+  }
+}

@@ -1,0 +1,28 @@
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.active {
+  background: #dcfae6;
+  color: #067647;
+}
+
+.disabled,
+.installed {
+  background: #f2f4f7;
+  color: #475467;
+}
+
+.failed {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.incompatible {
+  background: #fef0c7;
+  color: #b54708;
+}

@@ -1,0 +1,65 @@
+.panel {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.25rem 1.4rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+}
+
+.sub {
+  margin: 0.3rem 0 1rem;
+  color: var(--muted);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    text-align: left;
+    padding: 0.8rem 0.5rem;
+    border-top: 1px solid var(--border);
+    font-weight: 400;
+  }
+
+  thead th {
+    border-top: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  tbody th {
+    font-weight: 600;
+    color: #1f2430;
+  }
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.reason {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.clickable {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #f3f5f8;
+    outline: none;
+  }
+}

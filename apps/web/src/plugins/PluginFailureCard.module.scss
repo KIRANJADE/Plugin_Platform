@@ -1,0 +1,21 @@
+.card {
+  padding: 1rem 1.25rem;
+  border: 1px solid #fda29b;
+  background: #fef3f2;
+  border-radius: 8px;
+  max-width: 32rem;
+
+  h2 {
+    margin: 0 0 0.5rem;
+    color: #b42318;
+    font-size: 1.1rem;
+  }
+
+  p {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.hint {
+  color: #667085;
+}

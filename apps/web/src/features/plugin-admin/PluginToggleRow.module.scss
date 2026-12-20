@@ -1,0 +1,25 @@
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.info p {
+  margin: 0.25rem 0 0;
+  color: #667085;
+  font-size: 0.9rem;
+}
+
+.version {
+  color: #667085;
+  font-size: 0.85rem;
+}
+
+.reason {
+  color: #b54708 !important;
+}

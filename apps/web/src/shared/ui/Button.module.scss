@@ -1,0 +1,28 @@
+.button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2f5bea;
+    outline-offset: 2px;
+  }
+}
+
+.primary {
+  background: #2f5bea;
+  color: #fff;
+}
+
+.secondary {
+  background: #fff;
+  color: #1d2939;
+  border-color: #d0d5dd;
+}

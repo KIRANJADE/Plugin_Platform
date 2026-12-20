@@ -1,0 +1,54 @@
+{
+  "name": "plugin-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plugin platform for a host application (React + NestJS + MongoDB)",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "plugins/*/ui",
+    "plugins/*/api"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/supertest": "^7.2.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "jsdom": "^31.3.0",
+    "msw": "^3.0.12",
+    "prettier": "^3.10.3",
+    "sass": "^1.109.0",
+    "supertest": "^7.3.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build:sdk": "npm run build -w @platform/plugin-sdk",
+    "typecheck": "npm run build:sdk && tsc -p apps/api/tsconfig.json && tsc -p apps/web/tsconfig.json && tsc -p plugins/notes/api/tsconfig.json && tsc -p plugins/audit/api/tsconfig.json && tsc -p plugins/notes/ui/tsconfig.json && tsc -p plugins/audit/ui/tsconfig.json && tsc -p tests/tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "build:plugins": "npm run build -w @platform/plugin-notes-api -w @platform/plugin-audit-api",
+    "build:api": "npm run build -w @platform/api",
+    "build": "npm run build:sdk && npm run build:plugins && npm run build:plugins-ui && npm run build:api && npm run build:web",
+    "build:plugins-ui": "npm run build -w @platform/plugin-notes-ui -w @platform/plugin-audit-ui",
+    "build:web": "npm run build -w @platform/web",
+    "pretest": "npm run build:sdk && npm run build:plugins-ui"
+  }
+}

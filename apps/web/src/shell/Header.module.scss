@@ -1,0 +1,23 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.5rem 0;
+
+  > :last-child {
+    margin-left: auto;
+  }
+}
+
+.menu {
+  display: none;
+  font-size: 1.3rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--text);
+
+  @media (max-width: 860px) {
+    display: inline-block;
+  }
+}
