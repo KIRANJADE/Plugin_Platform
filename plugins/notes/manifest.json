@@ -3,10 +3,20 @@
   "name": "Notes",
   "version": "1.0.0",
   "apiVersion": "1.x",
-  "description": "Create and list short notes",
-  "ui": { "entry": "/plugins/notes/index.js" },
-  "backend": { "entry": "plugins/notes/api" },
-  "permissions": ["storage:own", "http:routes", "events:publish:note.created"],
-  "publishedEvents": ["note.created"],
+  "description": "Create, edit, delete and list short notes",
+  "ui": {
+    "entry": "/plugins/notes/index.js"
+  },
+  "backend": {
+    "entry": "plugins/notes/api"
+  },
+  "permissions": [
+    "storage:own",
+    "http:routes",
+    "events:publish:note.created",
+    "events:publish:note.updated",
+    "events:publish:note.deleted"
+  ],
+  "publishedEvents": ["note.created", "note.updated", "note.deleted"],
   "subscribedEvents": []
 }

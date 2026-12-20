@@ -2,7 +2,7 @@
 
 A host application with a plugin system: a React shell, a NestJS API and MongoDB, with two demo plugins.
 
-- **Notes**: create and list short notes.
+- **Notes**: create, edit, delete and list short notes (Audit Trail records created, updated and deleted).
 - **Audit Trail**: records "note created" events and shows the latest 20. It reacts to Notes through an event bus; Notes never imports Audit code.
 
 Any plugin can be enabled or disabled at runtime from the UI. The state is saved on the server. A disabled plugin renders no UI and runs no backend logic. If one plugin fails, the shell and the other plugin keep working.

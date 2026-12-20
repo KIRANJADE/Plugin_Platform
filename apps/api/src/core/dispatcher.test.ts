@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ErrorCode, PlatformError, PluginState } from '@platform/plugin-sdk';
 import type { FindOptions, PluginContract, PluginRequest } from '@platform/plugin-sdk';
+import { matchPath } from './plugin-runtime.js';
 import { codeOf, createHost, makeManifest } from './testing/fakes.js';
 import type { Host } from './testing/fakes.js';
 
@@ -168,5 +169,86 @@ describe('storage query validation', () => {
     await host.registry.register(makeManifest());
     await host.lifecycle.enable('demo');
     expect(found).toHaveLength(1);
+  });
+});
+
+describe('route paths with parameters', () => {
+  it('matches :name segments and returns the values', () => {
+    expect(matchPath('/notes/:id', '/notes/abc-1')).toEqual({ id: 'abc-1' });
+    expect(matchPath('/a/:x/b/:y', '/a/1/b/2')).toEqual({ x: '1', y: '2' });
+    expect(matchPath('/notes', '/notes')).toEqual({});
+  });
+
+  it.each([
+    ['/notes/:id', '/notes'],
+    ['/notes/:id', '/notes/a/b'],
+    ['/notes/:id', '/other/a'],
+    ['/notes/:id', '/notes/'],
+    ['/notes/:id', '/notes/a b'],
+    ['/notes/:id', '/notes/../x'],
+    ['/notes/:id', '/notes/' + 'a'.repeat(65)],
+  ])('does not match %s with %s', (pattern, path) => {
+    expect(matchPath(pattern, path)).toBeNull();
+  });
+
+  it('passes the parameters to the handler and respects the method', async () => {
+    const host = createHost();
+    host.loader.plugins.set('plugins/demo/api', {
+      onActivate: async (ctx) => {
+        ctx.registerRoute({
+          method: 'DELETE',
+          path: '/things/:id',
+          handler: async (req) => ({ body: { id: req.params['id'] } }),
+        });
+      },
+      onDeactivate: async () => undefined,
+    });
+    await host.registry.register(makeManifest());
+    await host.lifecycle.enable('demo');
+    await expect(host.dispatcher.dispatch('demo', 'DELETE', '/things/42', REQ)).resolves.toEqual({
+      body: { id: '42' },
+    });
+    expect(await codeOf(host.dispatcher.dispatch('demo', 'GET', '/things/42', REQ))).toBe('PLUGIN_NOT_FOUND');
+  });
+});
+
+describe('storage findOne, updateOne and deleteOne', () => {
+  it('works on own documents and rejects bad ids and patches', async () => {
+    const host = createHost();
+    const out: Record<string, unknown> = {};
+    host.loader.plugins.set('plugins/demo/api', {
+      onActivate: async (ctx) => {
+        await ctx.storage.insertOne('items', { _id: 'a1', title: 'x' });
+        out['found'] = await ctx.storage.findOne('items', 'a1');
+        out['missing'] = await ctx.storage.findOne('items', 'zzz');
+        out['updated'] = await ctx.storage.updateOne('items', 'a1', { title: 'y' });
+        out['updatedMissing'] = await ctx.storage.updateOne('items', 'zzz', { title: 'y' });
+        out['after'] = await ctx.storage.findOne('items', 'a1');
+        out['badId'] = await ctx.storage.findOne('items', '../x').catch((e: unknown) => (e as PlatformError).code);
+        out['badPatch'] = await ctx.storage
+          .updateOne('items', 'a1', { $set: 1 })
+          .catch((e: unknown) => (e as PlatformError).code);
+        out['idPatch'] = await ctx.storage
+          .updateOne('items', 'a1', { _id: 'b' })
+          .catch((e: unknown) => (e as PlatformError).code);
+        out['deleted'] = await ctx.storage.deleteOne('items', 'a1');
+        out['deletedAgain'] = await ctx.storage.deleteOne('items', 'a1');
+      },
+      onDeactivate: async () => undefined,
+    });
+    await host.registry.register(makeManifest());
+    await host.lifecycle.enable('demo');
+    expect(out).toMatchObject({
+      found: { _id: 'a1', title: 'x' },
+      missing: null,
+      updated: true,
+      updatedMissing: false,
+      after: { title: 'y' },
+      badId: 'VALIDATION_ERROR',
+      badPatch: 'VALIDATION_ERROR',
+      idPatch: 'VALIDATION_ERROR',
+      deleted: true,
+      deletedAgain: false,
+    });
   });
 });

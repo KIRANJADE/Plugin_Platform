@@ -271,3 +271,17 @@ See the brief section 12. Registry/lifecycle, event flow, API, circuit breaker a
 - Sorting adds `_id` as a tie-breaker so pages never repeat or skip a row when timestamps are equal.
 - Known limit: a regex search cannot use an index, so it scans the collection. That is fine for this size. For large data, an Atlas Search index or a text index would replace it behind the same `search` option.
 - UI: both plugin tables have a search box (300 ms debounce, resets to page 1), Previous / Next, a rows-per-page selector (10, 20, 50), and a "no results" message. The Notes dashboard widget asks for `page=1&pageSize=3`.
+
+## 19. Notes create, edit and delete (added later)
+
+**Routes** (all under `/api/plugins/notes`): `GET /notes` (page and search), `POST /notes`, `GET /notes/:id`, `PUT /notes/:id`, `DELETE /notes/:id`. `DELETE` returns `200 {deleted:true,id}` because the web client treats an empty body as an error. A missing note returns `404 NOT_FOUND` (new error code). Edits use the same validation as create and keep `createdAt`.
+
+**Route parameters.** A plugin route path may contain `:name` segments. The runtime matches them (`matchPath`, ids limited to `[A-Za-z0-9_-]{1,64}`) and the dispatcher passes them as `req.params`. Methods allowed: GET, POST, PUT, DELETE (also in CORS).
+
+**Storage.** The plugin storage facade gained `findOne`, `updateOne` and `deleteOne`. Ids and patch keys are validated (no `$` operators, no `_id` in a patch, 1 to 20 keys); the namespace rule is unchanged, so a plugin only touches its own collections.
+
+**Events.** Notes now publishes `note.created`, `note.updated` and `note.deleted` (same payload: noteId, title, body, at). Audit subscribes to all three and shows an Event column. Publishing never fails the request: if the bus errors, the note change still succeeds. Events recorded before this change show as Created.
+
+**Swagger.** Plugin routes are dynamic, so `addPluginPaths` adds them to the OpenAPI document at startup from each active plugin's route list and `docs` (summary, query, body example). Only plugins active at startup are listed; restart the API to refresh. Swagger is on when `ENABLE_SWAGGER=true` (or NODE_ENV is not production).
+
+**UI.** The Notes page has Edit and Delete buttons per row. Edit reuses the form modal, prefilled. Delete opens a "Delete this note?" modal with Cancel and Delete. The dashboard widget stays read only.

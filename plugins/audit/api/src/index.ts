@@ -1,4 +1,4 @@
-import { EventName, noteCreatedPayloadSchema, parsePageQuery, skipOf, toPage } from '@platform/plugin-sdk';
+import { eventSchemas, EventName, parsePageQuery, skipOf, toPage } from '@platform/plugin-sdk';
 import type { PluginContext, PluginContract, PluginResponse } from '@platform/plugin-sdk';
 
 interface EventView {
@@ -20,22 +20,35 @@ function toView(doc: Record<string, unknown>): EventView {
   };
 }
 
+const RECORDED = [EventName.NoteCreated, EventName.NoteUpdated, EventName.NoteDeleted] as const;
+
 export function createAuditPlugin(): PluginContract {
   return {
     async onActivate(ctx: PluginContext): Promise<void> {
-      ctx.events.subscribe(EventName.NoteCreated, async (payload) => {
-        const data = noteCreatedPayloadSchema.parse(payload);
-        await ctx.storage.insertOne('events', {
-          _id: crypto.randomUUID(),
-          type: EventName.NoteCreated,
-          payload: data,
-          at: new Date().toISOString(),
+      // The id starts with the time and a counter, so events recorded in the same millisecond keep their order.
+      let sequence = 0;
+      for (const name of RECORDED) {
+        ctx.events.subscribe(name, async (payload) => {
+          const schema = eventSchemas[name];
+          const data = schema ? (schema.parse(payload) as Record<string, unknown>) : {};
+          const at = new Date().toISOString();
+          sequence += 1;
+          await ctx.storage.insertOne('events', {
+            _id: `${at}_${String(sequence).padStart(6, '0')}_${crypto.randomUUID().slice(0, 8)}`,
+            type: name,
+            payload: data,
+            at,
+          });
         });
-      });
+      }
 
       ctx.registerRoute({
         method: 'GET',
         path: '/events',
+        docs: {
+          summary: 'List recorded note events, newest first (paged, searchable)',
+          query: ['page', 'pageSize', 'search'],
+        },
         handler: async (req): Promise<PluginResponse> => {
           const q = parsePageQuery(req.query);
           const search = q.search ? { text: q.search, fields: ['payload.title', 'payload.body'] } : undefined;

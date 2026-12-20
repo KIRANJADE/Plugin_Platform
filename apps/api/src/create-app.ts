@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import type { HostServices } from './core/compose.js';
 import { bodyErrorHandler } from './http/body-error.middleware.js';
 import { AllExceptionsFilter } from './http/all-exceptions.filter.js';
+import { addPluginPaths } from './http/plugin-docs.js';
 import { PlatformModule } from './http/platform.module.js';
 import { requestId } from './http/request-id.middleware.js';
 
@@ -29,12 +30,13 @@ export async function createApp(options: AppOptions): Promise<INestApplication> 
   app.use(helmet());
   app.use(express.json({ limit: options.bodyLimit ?? '16kb' }));
   app.use(bodyErrorHandler);
-  app.enableCors({ origin: options.corsOrigins, methods: ['GET', 'POST'] });
+  app.enableCors({ origin: options.corsOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE'] });
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new AllExceptionsFilter(options.host.logger));
   if (options.swagger) {
     const config = new DocumentBuilder().setTitle('Plugin Platform API').setVersion('1').build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
+    const document = addPluginPaths(SwaggerModule.createDocument(app, config), options.host);
+    SwaggerModule.setup('api/docs', app, document);
   }
   await app.init();
   return app;

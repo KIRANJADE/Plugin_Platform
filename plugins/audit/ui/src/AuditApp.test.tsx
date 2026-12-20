@@ -26,7 +26,7 @@ const pageOf = (items: AuditEvent[], over: Record<string, number> = {}): unknown
 function hostApi(get: ReturnType<typeof vi.fn>): HostApi {
   return {
     pluginId: 'audit',
-    http: { get, post: vi.fn() } as never,
+    http: { get, post: vi.fn(), put: vi.fn(), delete: vi.fn() } as never,
     notify: vi.fn(),
     reportError: vi.fn(),
     openPlugin: vi.fn(),
@@ -40,7 +40,12 @@ describe('AuditApp', () => {
     expect(await screen.findByText('Second')).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/events?page=1&pageSize=10');
     expect(screen.getAllByText('Hello body')).toHaveLength(2);
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Title', 'Body', 'Created at']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Event',
+      'Title',
+      'Body',
+      'Created at',
+    ]);
   });
 
   it('shows an empty state', async () => {
@@ -86,5 +91,20 @@ describe('AuditApp', () => {
     await userEvent.type(screen.getByLabelText('Search events'), 'zzz');
     expect(await screen.findByText('No events match your search.')).toBeInTheDocument();
     expect(get).toHaveBeenLastCalledWith('/events?page=1&pageSize=10&search=zzz');
+  });
+
+  it('labels created, updated and deleted events', async () => {
+    const get = vi.fn(async () =>
+      pageOf([
+        event({ id: 'a', type: 'note.deleted', title: 'D' }),
+        event({ id: 'b', type: 'note.updated', title: 'U' }),
+        event({ id: 'c', type: 'note.created', title: 'C' }),
+      ]),
+    );
+    render(<AuditApp hostApi={hostApi(get)} />);
+    await screen.findByText('D');
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.getByText('Updated')).toBeInTheDocument();
+    expect(screen.getByText('Created')).toBeInTheDocument();
   });
 });

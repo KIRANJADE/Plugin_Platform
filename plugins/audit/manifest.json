@@ -3,10 +3,20 @@
   "name": "Audit Trail",
   "version": "1.0.0",
   "apiVersion": "1.x",
-  "description": "Records note events and shows the latest 20",
-  "ui": { "entry": "/plugins/audit/index.js" },
-  "backend": { "entry": "plugins/audit/api" },
-  "permissions": ["storage:own", "http:routes", "events:subscribe:note.created"],
+  "description": "Records note events (created, updated, deleted)",
+  "ui": {
+    "entry": "/plugins/audit/index.js"
+  },
+  "backend": {
+    "entry": "plugins/audit/api"
+  },
+  "permissions": [
+    "storage:own",
+    "http:routes",
+    "events:subscribe:note.created",
+    "events:subscribe:note.updated",
+    "events:subscribe:note.deleted"
+  ],
   "publishedEvents": [],
-  "subscribedEvents": ["note.created"]
+  "subscribedEvents": ["note.created", "note.updated", "note.deleted"]
 }

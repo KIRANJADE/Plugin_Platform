@@ -6,7 +6,7 @@ import type { Request, Response } from 'express';
 import type { HostServices } from '../core/compose.js';
 import { HOST } from './tokens.js';
 
-const METHODS = new Set(['GET', 'POST']);
+const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE']);
 
 function onlyStrings(input: unknown): Record<string, string> {
   const out: Record<string, string> = {};

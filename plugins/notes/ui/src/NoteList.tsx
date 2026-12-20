@@ -6,9 +6,12 @@ interface Props {
   searching: boolean;
   /** Shown when there are no notes and no search is active. */
   emptyMessage?: string;
+  /** When given, each row gets Edit and Delete buttons. */
+  onEdit?: (note: Note) => void;
+  onDelete?: (note: Note) => void;
 }
 
-export function NoteList({ notes, searching, emptyMessage }: Props): React.JSX.Element {
+export function NoteList({ notes, searching, emptyMessage, onEdit, onDelete }: Props): React.JSX.Element {
   if (notes.length === 0) {
     return (
       <p className="empty">
@@ -18,6 +21,7 @@ export function NoteList({ notes, searching, emptyMessage }: Props): React.JSX.E
       </p>
     );
   }
+  const actions = onEdit !== undefined || onDelete !== undefined;
   return (
     <div className="table-wrap">
       <table className="table">
@@ -26,6 +30,11 @@ export function NoteList({ notes, searching, emptyMessage }: Props): React.JSX.E
             <th scope="col">Title</th>
             <th scope="col">Body</th>
             <th scope="col">Created at</th>
+            {actions && (
+              <th scope="col" className="actions-col">
+                Actions
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -36,6 +45,32 @@ export function NoteList({ notes, searching, emptyMessage }: Props): React.JSX.E
               <td className="date-cell">
                 <time dateTime={note.createdAt}>{formatDateTime(note.createdAt)}</time>
               </td>
+              {actions && (
+                <td className="actions-cell">
+                  {onEdit && (
+                    <button
+                      type="button"
+                      className="icon-action"
+                      aria-label={`Edit ${note.title}`}
+                      title="Edit"
+                      onClick={() => onEdit(note)}
+                    >
+                      ✎
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      className="icon-action danger"
+                      aria-label={`Delete ${note.title}`}
+                      title="Delete"
+                      onClick={() => onDelete(note)}
+                    >
+                      🗑
+                    </button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

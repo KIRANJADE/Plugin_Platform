@@ -6,6 +6,12 @@ import styles from './styles.scss?inline';
 import { useAuditEvents } from './useAuditEvents';
 import { useDebounced } from './useDebounced';
 
+const EVENT_LABEL: Readonly<Record<string, string>> = {
+  'note.created': 'Created',
+  'note.updated': 'Updated',
+  'note.deleted': 'Deleted',
+};
+
 export function AuditApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -55,6 +61,7 @@ export function AuditApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
           <table className="table" aria-label="Latest audit events">
             <thead>
               <tr>
+                <th scope="col">Event</th>
                 <th scope="col">Title</th>
                 <th scope="col">Body</th>
                 <th scope="col">Created at</th>
@@ -63,6 +70,11 @@ export function AuditApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
             <tbody>
               {state.data.items.map((event) => (
                 <tr key={event.id}>
+                  <td>
+                    <span className={`badge ${event.type.replace('note.', '')}`}>
+                      {EVENT_LABEL[event.type] ?? event.type}
+                    </span>
+                  </td>
                   <th scope="row">{event.title}</th>
                   <td className="body-cell">{event.body || '—'}</td>
                   <td className="date-cell">

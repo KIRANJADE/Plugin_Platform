@@ -253,3 +253,41 @@ button {
     cursor: not-allowed;
   }
 }
+
+.actions-col,
+.actions-cell {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right !important;
+}
+
+.icon-action {
+  padding: 0.3rem 0.5rem;
+  margin-left: 0.25rem;
+  background: transparent;
+  color: $muted;
+  font-size: 1rem;
+  line-height: 1;
+  border-radius: 6px;
+
+  &:hover,
+  &:focus-visible {
+    background: #e8ebf0;
+    color: $text;
+  }
+
+  &.danger:hover,
+  &.danger:focus-visible {
+    background: #fdecea;
+    color: $danger;
+  }
+}
+
+.danger-btn {
+  background: $danger;
+}
+
+.confirm-text {
+  margin: 0.25rem 0 0.5rem;
+  overflow-wrap: anywhere;
+}

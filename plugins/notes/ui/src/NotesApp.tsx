@@ -7,17 +7,20 @@ import { Pager } from './Pager';
 import styles from './styles.scss?inline';
 import type { Note } from './types';
 import { useDebounced } from './useDebounced';
-import { useNotes } from './useNotes';
+import { messageOf, useNotes } from './useNotes';
 import type { NoteFormValues } from './schema';
 
 export function NotesApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  /** `null`: closed. `'new'`: creating. A note: editing it. */
+  const [editing, setEditing] = useState<Note | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<Note | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchText, setSearchText] = useState('');
   const search = useDebounced(searchText.trim());
   const { state, reload } = useNotes(hostApi.http, { page, pageSize, search });
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setEditing(null), []);
+  const closeDelete = useCallback(() => setDeleting(null), []);
 
   // A new search starts from page 1.
   useEffect(() => setPage(1), [search]);
@@ -29,12 +32,30 @@ export function NotesApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
     }
   }, [state, page]);
 
-  const create = async (values: NoteFormValues): Promise<void> => {
-    await hostApi.http.post<Note>('/notes', values);
-    hostApi.notify('Note added', 'info');
-    setOpen(false);
-    setPage(1);
+  const save = async (values: NoteFormValues): Promise<void> => {
+    if (editing !== null && editing !== 'new') {
+      await hostApi.http.put<Note>(`/notes/${editing.id}`, values);
+      hostApi.notify('Note updated', 'info');
+    } else {
+      await hostApi.http.post<Note>('/notes', values);
+      hostApi.notify('Note added', 'info');
+      setPage(1);
+    }
+    setEditing(null);
     reload();
+  };
+
+  const confirmDelete = async (): Promise<void> => {
+    if (!deleting) return;
+    try {
+      await hostApi.http.delete<unknown>(`/notes/${deleting.id}`);
+      hostApi.notify('Note deleted', 'info');
+      setDeleting(null);
+      reload();
+    } catch (error) {
+      hostApi.notify(messageOf(error), 'error');
+      setDeleting(null);
+    }
   };
 
   return (
@@ -50,7 +71,7 @@ export function NotesApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
           maxLength={100}
           onChange={(event) => setSearchText(event.target.value)}
         />
-        <button type="button" onClick={() => setOpen(true)}>
+        <button type="button" onClick={() => setEditing('new')}>
           New note
         </button>
       </div>
@@ -65,15 +86,32 @@ export function NotesApp({ hostApi }: { hostApi: HostApi }): React.JSX.Element {
       )}
       {state.status === 'ready' && (
         <>
-          <NoteList notes={state.data.items} searching={search !== ''} />
+          <NoteList notes={state.data.items} searching={search !== ''} onEdit={setEditing} onDelete={setDeleting} />
           {state.data.total > 0 && (
             <Pager page={state.data} onPage={setPage} onPageSize={(n) => (setPageSize(n), setPage(1))} />
           )}
         </>
       )}
-      {open && (
-        <Modal title="New note" onClose={close}>
-          <NoteForm onCreate={create} onCancel={close} />
+      {editing !== null && (
+        <Modal title={editing === 'new' ? 'New note' : 'Edit note'} onClose={close}>
+          <NoteForm
+            onSave={save}
+            onCancel={close}
+            {...(editing === 'new' ? {} : { initial: { title: editing.title, body: editing.body } })}
+          />
+        </Modal>
+      )}
+      {deleting && (
+        <Modal title="Delete this note?" onClose={closeDelete}>
+          <p className="confirm-text">“{deleting.title}” will be removed. This cannot be undone.</p>
+          <div className="actions">
+            <button type="button" className="secondary" onClick={closeDelete}>
+              Cancel
+            </button>
+            <button type="button" className="danger-btn" onClick={() => void confirmDelete()}>
+              Delete
+            </button>
+          </div>
         </Modal>
       )}
     </section>

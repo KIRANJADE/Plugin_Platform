@@ -29,6 +29,9 @@ export interface StoragePort {
   insertOne(namespace: string, collection: string, doc: Record<string, unknown>): Promise<void>;
   find(namespace: string, collection: string, options?: FindOptions): Promise<Record<string, unknown>[]>;
   count(namespace: string, collection: string, options?: { search?: SearchOptions }): Promise<number>;
+  findOne(namespace: string, collection: string, id: string): Promise<Record<string, unknown> | null>;
+  updateOne(namespace: string, collection: string, id: string, patch: Record<string, unknown>): Promise<boolean>;
+  deleteOne(namespace: string, collection: string, id: string): Promise<boolean>;
   dropNamespace(namespace: string): Promise<void>;
 }
 

@@ -155,6 +155,57 @@ describe('Notes -> Audit event flow', () => {
   });
 });
 
+describe('Notes edit and delete -> Audit', () => {
+  const call = (
+    host: Host,
+    method: 'GET' | 'PUT' | 'DELETE',
+    id: string,
+    body: unknown = null,
+  ): ReturnType<Host['dispatcher']['dispatch']> =>
+    host.dispatcher.dispatch('notes', method, `/notes/${id}`, req({ body }));
+
+  it('records an update and a delete with the note title and body', async () => {
+    const host = await setup();
+    const created = (await createNote(host, { title: 'First', body: 'one' })).body as { id: string };
+    const updated = await call(host, 'PUT', created.id, { title: ' Second ', body: 'two' });
+    expect(updated.body).toMatchObject({ id: created.id, title: 'Second', body: 'two' });
+    await call(host, 'DELETE', created.id);
+    const types = (await events(host)).items.map((e) => e.type);
+    expect(types).toEqual(['note.deleted', 'note.updated', 'note.created']);
+    const [deleted, update] = (await events(host)).items;
+    expect(update).toMatchObject({ title: 'Second', body: 'two' });
+    expect(deleted).toMatchObject({ title: 'Second', body: 'two' });
+    expect((await list(host, 'notes')).total).toBe(0);
+  });
+
+  it('keeps createdAt when editing', async () => {
+    const host = await setup();
+    const created = (await createNote(host, { title: 'a', body: 'b' })).body as { id: string; createdAt: string };
+    const updated = (await call(host, 'PUT', created.id, { title: 'c', body: 'd' })).body as { createdAt: string };
+    expect(updated.createdAt).toBe(created.createdAt);
+  });
+
+  it('returns NOT_FOUND for a missing note and VALIDATION_ERROR for a bad edit, changing nothing', async () => {
+    const host = await setup();
+    expect(await codeOf(call(host, 'PUT', 'missing', { title: 'a', body: 'b' }))).toBe('NOT_FOUND');
+    expect(await codeOf(call(host, 'DELETE', 'missing'))).toBe('NOT_FOUND');
+    expect(await codeOf(call(host, 'GET', 'missing'))).toBe('NOT_FOUND');
+    const created = (await createNote(host, { title: 'a', body: 'b' })).body as { id: string };
+    expect(await codeOf(call(host, 'PUT', created.id, { title: '', body: 'b' }))).toBe('VALIDATION_ERROR');
+    expect((await list(host, 'notes')).items[0]?.title).toBe('a');
+    expect(host.registry.require('notes').failureCount).toBe(0);
+  });
+
+  it('still saves an edit when Audit is disabled', async () => {
+    const host = await setup();
+    const created = (await createNote(host, { title: 'a', body: 'b' })).body as { id: string };
+    await host.lifecycle.disable('audit');
+    const res = await call(host, 'PUT', created.id, { title: 'z', body: 'y' });
+    expect(res.status ?? 200).toBe(200);
+    expect((await list(host, 'notes')).items[0]?.title).toBe('z');
+  });
+});
+
 describe('Notes API validation', () => {
   it.each([
     ['empty body', {}],

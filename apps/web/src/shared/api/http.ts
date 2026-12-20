@@ -17,6 +17,8 @@ export class ApiError extends Error {
 export interface HttpClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  put<T>(path: string, body?: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
 }
 
 function isErrorBody(value: unknown): value is ErrorBody {
@@ -37,7 +39,7 @@ async function readJson(res: Response): Promise<unknown> {
 export function createHttpClient(baseUrl: string, fetchImpl: typeof fetch = (...args) => fetch(...args)): HttpClient {
   const root = baseUrl.replace(/\/+$/, '');
 
-  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
     let res: Response;
     try {
       const init: RequestInit = { method, signal: AbortSignal.timeout(TIMEOUT_MS) };
@@ -63,5 +65,7 @@ export function createHttpClient(baseUrl: string, fetchImpl: typeof fetch = (...
   return {
     get: <T>(path: string) => request<T>('GET', path),
     post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+    put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
+    delete: <T>(path: string) => request<T>('DELETE', path),
   };
 }

@@ -17,7 +17,7 @@ const pageOf = (items: Note[]): unknown => ({ items, total: items.length, page: 
 function hostApi(get: ReturnType<typeof vi.fn>): HostApi & { openPlugin: ReturnType<typeof vi.fn> } {
   return {
     pluginId: 'notes',
-    http: { get, post: vi.fn() } as never,
+    http: { get, post: vi.fn(), put: vi.fn(), delete: vi.fn() } as never,
     notify: vi.fn(),
     reportError: vi.fn(),
     openPlugin: vi.fn(),
@@ -32,6 +32,7 @@ describe('NotesWidget', () => {
     expect(screen.getAllByRole('row')).toHaveLength(4);
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Title', 'Body', 'Created at']);
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete) / })).not.toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/notes?page=1&pageSize=10');
   });
 

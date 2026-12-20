@@ -31,6 +31,22 @@ export class MongoStoragePort implements StoragePort {
     return this.db.collection(`${namespace}_${collection}`).countDocuments(searchFilter(options.search));
   }
 
+  async findOne(namespace: string, collection: string, id: string): Promise<Record<string, unknown> | null> {
+    return this.db.collection(`${namespace}_${collection}`).findOne({ _id: id as never });
+  }
+
+  async updateOne(namespace: string, collection: string, id: string, patch: Record<string, unknown>): Promise<boolean> {
+    const result = await this.db
+      .collection(`${namespace}_${collection}`)
+      .updateOne({ _id: id as never }, { $set: patch });
+    return result.matchedCount > 0;
+  }
+
+  async deleteOne(namespace: string, collection: string, id: string): Promise<boolean> {
+    const result = await this.db.collection(`${namespace}_${collection}`).deleteOne({ _id: id as never });
+    return result.deletedCount > 0;
+  }
+
   async dropNamespace(namespace: string): Promise<void> {
     const collections = await this.db.listCollections({ name: { $regex: `^${namespace}_` } }).toArray();
     for (const c of collections) await this.db.collection(c.name).drop();

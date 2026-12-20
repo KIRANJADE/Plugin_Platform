@@ -54,6 +54,29 @@ export class InMemoryStoragePort implements StoragePort {
   async count(namespace: string, collection: string, options: { search?: SearchOptions } = {}): Promise<number> {
     return this.matching(namespace, collection, options.search).length;
   }
+  async findOne(namespace: string, collection: string, id: string): Promise<Record<string, unknown> | null> {
+    return (this.collections.get(`${namespace}_${collection}`) ?? []).find((d) => d['_id'] === id) ?? null;
+  }
+  async updateOne(namespace: string, collection: string, id: string, patch: Record<string, unknown>): Promise<boolean> {
+    const key = `${namespace}_${collection}`;
+    const docs = this.collections.get(key) ?? [];
+    if (!docs.some((d) => d['_id'] === id)) return false;
+    this.collections.set(
+      key,
+      docs.map((d) => (d['_id'] === id ? { ...d, ...patch } : d)),
+    );
+    return true;
+  }
+  async deleteOne(namespace: string, collection: string, id: string): Promise<boolean> {
+    const key = `${namespace}_${collection}`;
+    const docs = this.collections.get(key) ?? [];
+    if (!docs.some((d) => d['_id'] === id)) return false;
+    this.collections.set(
+      key,
+      docs.filter((d) => d['_id'] !== id),
+    );
+    return true;
+  }
   async dropNamespace(namespace: string): Promise<void> {
     for (const key of [...this.collections.keys()]) if (key.startsWith(`${namespace}_`)) this.collections.delete(key);
   }

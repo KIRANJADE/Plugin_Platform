@@ -14,6 +14,8 @@ function api(id: string): HostApi {
     http: {
       get: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 1 })),
       post: vi.fn(),
+      put: vi.fn(),
+      delete: vi.fn(),
     } as never,
     notify: vi.fn(),
     reportError: vi.fn(),

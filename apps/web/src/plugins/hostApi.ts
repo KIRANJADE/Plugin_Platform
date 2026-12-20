@@ -14,6 +14,8 @@ export function createScopedHttp(client: HttpClient, pluginId: string): ScopedHt
   return {
     get: (path) => client.get(scope(path)),
     post: (path, body) => client.post(scope(path), body),
+    put: (path, body) => client.put(scope(path), body),
+    delete: (path) => client.delete(scope(path)),
   };
 }
 

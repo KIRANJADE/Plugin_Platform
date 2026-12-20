@@ -13,9 +13,15 @@ export const noteCreatedPayloadSchema = z
 
 export type NoteCreatedPayload = z.infer<typeof noteCreatedPayloadSchema>;
 
+/** Same shape as note.created: the note as it is after the change (or as it was, for a delete). */
+export const noteUpdatedPayloadSchema = noteCreatedPayloadSchema;
+export const noteDeletedPayloadSchema = noteCreatedPayloadSchema;
+
 import { EventName } from './constants.js';
 
 /** Known event payload schemas. The bus validates payloads for these names. */
 export const eventSchemas: Readonly<Record<string, z.ZodType>> = {
   [EventName.NoteCreated]: noteCreatedPayloadSchema,
+  [EventName.NoteUpdated]: noteUpdatedPayloadSchema,
+  [EventName.NoteDeleted]: noteDeletedPayloadSchema,
 };

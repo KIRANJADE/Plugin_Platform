@@ -136,3 +136,28 @@ button {
     cursor: not-allowed;
   }
 }
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #eef0f4;
+  color: $text;
+
+  &.created {
+    background: #e8f5e9;
+    color: #2e7d32;
+  }
+
+  &.updated {
+    background: #fff3e0;
+    color: #e65100;
+  }
+
+  &.deleted {
+    background: #fdecea;
+    color: $danger;
+  }
+}

@@ -15,6 +15,7 @@ export type PluginState = (typeof PluginState)[keyof typeof PluginState];
 
 export const ErrorCode = {
   ValidationError: 'VALIDATION_ERROR',
+  NotFound: 'NOT_FOUND',
   PluginNotFound: 'PLUGIN_NOT_FOUND',
   PluginDisabled: 'PLUGIN_DISABLED',
   PluginIncompatible: 'PLUGIN_INCOMPATIBLE',
@@ -28,6 +29,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 export const ERROR_HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   [ErrorCode.ValidationError]: 400,
   [ErrorCode.PermissionDenied]: 403,
+  [ErrorCode.NotFound]: 404,
   [ErrorCode.PluginNotFound]: 404,
   [ErrorCode.PluginDisabled]: 409,
   [ErrorCode.PluginIncompatible]: 409,
@@ -57,4 +59,6 @@ export const Limits = {
 
 export const EventName = {
   NoteCreated: 'note.created',
+  NoteUpdated: 'note.updated',
+  NoteDeleted: 'note.deleted',
 } as const;

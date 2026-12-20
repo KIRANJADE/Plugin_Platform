@@ -118,9 +118,82 @@ describe('notes and audit over HTTP', () => {
 
   it('rejects unsupported methods and unknown plugin routes', async () => {
     const { http } = await boot();
+    await http.patch('/api/plugins/notes/notes/abc').send({}).expect(404);
     await http.put('/api/plugins/notes/notes').send({}).expect(404);
     await http.get('/api/plugins/notes/missing').expect(404);
     await http.get('/api/plugins/ghost/anything').expect(404);
+  });
+});
+
+describe('notes edit and delete over HTTP', () => {
+  it('edits and deletes a note, and the audit trail records both', async () => {
+    const { http } = await boot();
+    const created = await http.post('/api/plugins/notes/notes').send({ title: 'Old', body: 'text' }).expect(201);
+    const id = created.body.id as string;
+
+    const got = await http.get(`/api/plugins/notes/notes/${id}`).expect(200);
+    expect(got.body).toMatchObject({ id, title: 'Old' });
+
+    const edited = await http.put(`/api/plugins/notes/notes/${id}`).send({ title: 'New', body: 'changed' }).expect(200);
+    expect(edited.body).toMatchObject({ id, title: 'New', body: 'changed', createdAt: created.body.createdAt });
+
+    const listed = await http.get('/api/plugins/notes/notes').expect(200);
+    expect(listed.body.items).toMatchObject([{ id, title: 'New' }]);
+
+    await http.delete(`/api/plugins/notes/notes/${id}`).expect(200, { deleted: true, id });
+    await http.get(`/api/plugins/notes/notes/${id}`).expect(404);
+
+    const events = await http.get('/api/plugins/audit/events').expect(200);
+    expect(events.body.items.map((e: { type: string }) => e.type)).toEqual([
+      'note.deleted',
+      'note.updated',
+      'note.created',
+    ]);
+  });
+
+  it('returns NOT_FOUND for an unknown note and validates the edit', async () => {
+    const { http } = await boot();
+    const missing = await http.put('/api/plugins/notes/notes/nope').send({ title: 'a', body: 'b' }).expect(404);
+    expect(missing.body.error).toMatchObject({ code: 'NOT_FOUND', pluginId: 'notes' });
+    await http.delete('/api/plugins/notes/notes/nope').expect(404);
+    const created = await http.post('/api/plugins/notes/notes').send({ title: 'a', body: 'b' }).expect(201);
+    const invalid = await http
+      .put(`/api/plugins/notes/notes/${created.body.id}`)
+      .send({ title: '', body: 'b' })
+      .expect(400);
+    expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+    await http.get('/api/plugins/notes/notes/bad%20id').expect(404);
+  });
+
+  it('allows PUT and DELETE in the CORS preflight', async () => {
+    const { http } = await boot();
+    const res = await http
+      .options('/api/plugins/notes/notes/abc')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'DELETE')
+      .expect(204);
+    expect(res.headers['access-control-allow-methods']).toContain('DELETE');
+    expect(res.headers['access-control-allow-methods']).toContain('PUT');
+  });
+});
+
+describe('API docs', () => {
+  it('lists the plugin routes of active plugins, including the note routes', async () => {
+    const host = createHost();
+    host.loader.plugins.set('plugins/notes/api', createNotesPlugin());
+    host.loader.plugins.set('plugins/audit/api', createAuditPlugin());
+    await host.registry.register(manifest('notes'));
+    await host.registry.register(manifest('audit'));
+    await host.lifecycle.enable('notes');
+    await host.lifecycle.enable('audit');
+    app = await createApp({ host, corsOrigins: [], swagger: true });
+    const res = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    const paths = res.body.paths as Record<string, Record<string, { tags: string[]; summary: string }>>;
+    expect(Object.keys(paths['/api/plugins/notes/notes'] ?? {}).sort()).toEqual(['get', 'post']);
+    expect(Object.keys(paths['/api/plugins/notes/notes/{id}'] ?? {}).sort()).toEqual(['delete', 'get', 'put']);
+    expect(paths['/api/plugins/notes/notes/{id}']?.['put']?.summary).toBe('Edit a note');
+    expect(paths['/api/plugins/notes/notes/{id}']?.['put']?.tags).toEqual(['Notes']);
+    expect(paths['/api/plugins/audit/events']?.['get']?.tags).toEqual(['Audit Trail']);
   });
 });
 

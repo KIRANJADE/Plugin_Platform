@@ -15,10 +15,10 @@ export class PluginDispatcher {
   async dispatch(pluginId: string, method: string, path: string, req: PluginRequest): Promise<PluginResponse> {
     const record = this.registry.require(pluginId);
     this.assertCallable(pluginId, record.state, record.reason);
-    const route = this.runtime.findRoute(pluginId, method, path);
-    if (!route) throw new PlatformError(ErrorCode.PluginNotFound, 'Route not found', { pluginId });
+    const match = this.runtime.matchRoute(pluginId, method, path);
+    if (!match) throw new PlatformError(ErrorCode.PluginNotFound, 'Route not found', { pluginId });
     try {
-      const response = await route.handler(req);
+      const response = await match.route.handler({ ...req, params: match.params });
       await this.breaker.recordSuccess(pluginId);
       return response;
     } catch (error) {

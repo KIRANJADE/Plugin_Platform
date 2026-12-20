@@ -55,7 +55,26 @@ export class PluginRuntime {
   }
 
   findRoute(id: string, method: string, path: string): RouteDefinition | undefined {
-    return this.routes.get(id)?.find((r) => r.method === method && r.path === path);
+    return this.matchRoute(id, method, path)?.route;
+  }
+
+  /** Finds the route for a request. A route path may have :name segments, such as /notes/:id. */
+  matchRoute(
+    id: string,
+    method: string,
+    path: string,
+  ): { route: RouteDefinition; params: Record<string, string> } | undefined {
+    for (const route of this.routes.get(id) ?? []) {
+      if (route.method !== method) continue;
+      const params = matchPath(route.path, path);
+      if (params) return { route, params };
+    }
+    return undefined;
+  }
+
+  /** All routes of active plugins, for the API docs. */
+  listRoutes(): { pluginId: string; route: RouteDefinition }[] {
+    return [...this.routes].flatMap(([pluginId, list]) => list.map((route) => ({ pluginId, route })));
   }
 
   private cleanup(id: string): void {
@@ -108,6 +127,22 @@ export class PluginRuntime {
         checkOptions(id, options);
         return this.storage.count(id, collection, options);
       },
+      findOne: async (collection, docId) => {
+        guard(collection);
+        checkId(id, docId);
+        return this.storage.findOne(id, collection, docId);
+      },
+      updateOne: async (collection, docId, patch) => {
+        guard(collection);
+        checkId(id, docId);
+        checkPatch(id, patch);
+        return this.storage.updateOne(id, collection, docId, patch);
+      },
+      deleteOne: async (collection, docId) => {
+        guard(collection);
+        checkId(id, docId);
+        return this.storage.deleteOne(id, collection, docId);
+      },
     };
   }
 
@@ -140,4 +175,39 @@ function checkOptions(pluginId: string, options: { skip?: number; limit?: number
       bad('Invalid search fields');
     }
   }
+}
+
+const DOC_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const PATCH_FIELD = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+function checkId(pluginId: string, docId: string): void {
+  if (!DOC_ID.test(docId)) throw new PlatformError(ErrorCode.ValidationError, 'Invalid id', { pluginId });
+}
+
+function checkPatch(pluginId: string, patch: Record<string, unknown>): void {
+  const keys = Object.keys(patch);
+  if (keys.length === 0 || keys.length > 20 || !keys.every((k) => PATCH_FIELD.test(k))) {
+    throw new PlatformError(ErrorCode.ValidationError, 'Invalid update', { pluginId });
+  }
+}
+
+const PARAM = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** "/notes/:id" matches "/notes/abc" and gives { id: "abc" }. Every other segment must be equal. */
+export function matchPath(pattern: string, path: string): Record<string, string> | null {
+  const want = pattern.split('/');
+  const got = path.split('/');
+  if (want.length !== got.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < want.length; i += 1) {
+    const w = want[i] ?? '';
+    const g = got[i] ?? '';
+    if (w.startsWith(':')) {
+      if (!PARAM.test(g)) return null;
+      params[w.slice(1)] = g;
+    } else if (w !== g) {
+      return null;
+    }
+  }
+  return params;
 }

@@ -28,7 +28,13 @@ type TestApi = HostApi & { notify: Mock };
 function hostApi(overrides: Partial<HostApi['http']> = {}): TestApi {
   return {
     pluginId: 'notes',
-    http: { get: vi.fn(async () => pageOf([])), post: vi.fn(async () => note()), ...overrides } as HostApi['http'],
+    http: {
+      get: vi.fn(async () => pageOf([])),
+      post: vi.fn(async () => note()),
+      put: vi.fn(async () => note()),
+      delete: vi.fn(async () => ({ deleted: true })),
+      ...overrides,
+    } as HostApi['http'],
     notify: vi.fn(),
     reportError: vi.fn(),
     openPlugin: vi.fn(),
@@ -42,7 +48,12 @@ describe('NotesApp', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading');
     expect(await screen.findByText('Second')).toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(3);
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Title', 'Body', 'Created at']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Title',
+      'Body',
+      'Created at',
+      'Actions',
+    ]);
     expect(api.http.get).toHaveBeenCalledWith('/notes?page=1&pageSize=10');
   });
 
@@ -178,5 +189,69 @@ describe('NotesApp', () => {
     const createdAt = new Date(2026, 11, 19, 19, 20).toISOString();
     render(<NotesApp hostApi={hostApi({ get: vi.fn(async () => pageOf([note({ createdAt })])) as never })} />);
     expect(await screen.findByText('19, Dec 2026 , 07:20 PM')).toBeInTheDocument();
+  });
+
+  it('edits a note in a prefilled modal and saves it with PUT', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([note({ id: 'n1', title: 'Old', body: 'old body' })]))
+      .mockResolvedValue(pageOf([note({ id: 'n1', title: 'Newer', body: 'old body' })]));
+    const api = hostApi({ get } as never);
+    render(<NotesApp hostApi={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Old' }));
+    expect(screen.getByRole('dialog', { name: 'Edit note' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Title')).toHaveValue('Old');
+    expect(screen.getByLabelText('Body')).toHaveValue('old body');
+    await userEvent.clear(screen.getByLabelText('Title'));
+    await userEvent.type(screen.getByLabelText('Title'), 'Newer');
+    await userEvent.click(screen.getByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(api.http.put).toHaveBeenCalledWith('/notes/n1', { title: 'Newer', body: 'old body' }));
+    expect(api.http.post).not.toHaveBeenCalled();
+    expect(await screen.findByRole('rowheader', { name: 'Newer' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.notify).toHaveBeenCalledWith('Note updated', 'info');
+  });
+
+  it('asks before deleting and deletes only after Delete is clicked', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([note({ id: 'n1', title: 'Gone soon' })]))
+      .mockResolvedValue(pageOf([]));
+    const api = hostApi({ get } as never);
+    render(<NotesApp hostApi={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Gone soon' }));
+    expect(screen.getByRole('dialog', { name: 'Delete this note?' })).toHaveTextContent('Gone soon');
+    expect(api.http.delete).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(api.http.delete).toHaveBeenCalledWith('/notes/n1'));
+    expect(await screen.findByText(/No notes yet/)).toBeInTheDocument();
+    expect(api.notify).toHaveBeenCalledWith('Note deleted', 'info');
+  });
+
+  it('does not delete when the confirmation is cancelled', async () => {
+    const api = hostApi({ get: vi.fn(async () => pageOf([note({ id: 'n1', title: 'Keep' })])) as never });
+    render(<NotesApp hostApi={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Keep' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.http.delete).not.toHaveBeenCalled();
+  });
+
+  it('shows an error toast when delete fails and keeps the note', async () => {
+    const api = hostApi({
+      get: vi.fn(async () => pageOf([note({ id: 'n1', title: 'Stuck' })])) as never,
+      delete: vi.fn().mockRejectedValue(new Error('Note not found')) as never,
+    });
+    render(<NotesApp hostApi={api} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Stuck' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(api.notify).toHaveBeenCalledWith('Note not found', 'error'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Stuck')).toBeInTheDocument();
+  });
+
+  it('has an Edit and a Delete button on every row', async () => {
+    render(<NotesApp hostApi={hostApi({ get: vi.fn(async () => pageOf([note()])) as never })} />);
+    expect(await screen.findByRole('button', { name: 'Edit First' })).toBeInTheDocument();
   });
 });

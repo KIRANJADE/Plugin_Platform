@@ -7,23 +7,28 @@ import type { NoteFormValues } from './schema';
 import { messageOf } from './useNotes';
 
 interface Props {
-  onCreate: (values: NoteFormValues) => Promise<void>;
+  /** Saves the note: creates a new one, or updates the one being edited. */
+  onSave: (values: NoteFormValues) => Promise<void>;
   onCancel: () => void;
+  initial?: NoteFormValues;
 }
 
-export function NoteForm({ onCreate, onCancel }: Props): React.JSX.Element {
+export function NoteForm({ onSave, onCancel, initial }: Props): React.JSX.Element {
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<NoteFormValues>({ resolver: zodResolver(noteFormSchema), defaultValues: { title: '', body: '' } });
+  } = useForm<NoteFormValues>({
+    resolver: zodResolver(noteFormSchema),
+    defaultValues: initial ?? { title: '', body: '' },
+  });
 
   const submit = handleSubmit(async (values) => {
     setServerError(null);
     try {
-      await onCreate(values);
+      await onSave(values);
       reset();
     } catch (error) {
       setServerError(messageOf(error));
@@ -31,7 +36,7 @@ export function NoteForm({ onCreate, onCancel }: Props): React.JSX.Element {
   });
 
   return (
-    <form className="note-form" onSubmit={submit} noValidate aria-label="Create note">
+    <form className="note-form" onSubmit={submit} noValidate aria-label={initial ? 'Edit note' : 'Create note'}>
       <label htmlFor="note-title">Title</label>
       <input id="note-title" maxLength={Limits.noteTitleMax} aria-invalid={!!errors.title} {...register('title')} />
       {errors.title && (

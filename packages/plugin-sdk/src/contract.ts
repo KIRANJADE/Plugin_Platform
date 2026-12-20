@@ -21,6 +21,11 @@ export interface StorageHandle {
   insertOne(collection: string, doc: Record<string, unknown>): Promise<void>;
   find(collection: string, options?: FindOptions): Promise<Record<string, unknown>[]>;
   count(collection: string, options?: { search?: SearchOptions }): Promise<number>;
+  findOne(collection: string, id: string): Promise<Record<string, unknown> | null>;
+  /** Sets fields on the document with this `_id`. Returns false when there is no such document. */
+  updateOne(collection: string, id: string, patch: Record<string, unknown>): Promise<boolean>;
+  /** Deletes the document with this `_id`. Returns false when there is no such document. */
+  deleteOne(collection: string, id: string): Promise<boolean>;
 }
 
 export type EventHandler = (payload: unknown) => Promise<void>;
@@ -42,10 +47,20 @@ export interface PluginResponse {
   body: unknown;
 }
 
+/** Optional text for the API docs (Swagger). */
+export interface RouteDocs {
+  summary: string;
+  /** Query parameter names, for list routes. */
+  query?: string[];
+  /** Example request body. */
+  body?: Record<string, unknown>;
+}
+
 export interface RouteDefinition {
-  method: 'GET' | 'POST';
-  /** Relative to /api/plugins/:id, for example "/notes". */
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  /** Relative to /api/plugins/:id, for example "/notes" or "/notes/:id". */
   path: string;
+  docs?: RouteDocs;
   handler(req: PluginRequest): Promise<PluginResponse>;
 }
 
@@ -68,6 +83,8 @@ export interface PluginContract {
 export interface ScopedHttp {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body: unknown): Promise<T>;
+  put<T>(path: string, body: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
 }
 
 export interface HostApi {
