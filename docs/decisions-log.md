@@ -26,6 +26,7 @@ Every package or tooling choice approved by the owner. Nothing is installed befo
 | 2026-12-19 | Web               | Styling: SCSS via `sass`, SCSS modules; plugin CSS imported with `?inline` and injected into each Shadow DOM                  | see package-lock      | Owner choice; Shadow DOM needs injected CSS                                                               |
 | 2026-12-19 | Web               | Forms: `react-hook-form` + `zod` + `@hookform/resolvers` (the resolver package is required to connect zod to react-hook-form) | see package-lock      | Owner choice                                                                                              |
 | 2026-12-19 | Web tests         | Vitest + React Testing Library (`@testing-library/react`, `/dom`, `/user-event`, `/jest-dom`) + `jsdom` + `msw`               | see package-lock      | Owner choice (MSW for API mocking)                                                                        |
+| 2026-12-20 | Web icons         | `@mui/icons-material` with its required peers `@mui/material`, `@emotion/react`, `@emotion/styled` (shell and Notes UI)       | see package-lock      | Owner choice: replace all hand-drawn SVG icons with MUI icons                                             |
 
 ## Pending decisions (not installed)
 

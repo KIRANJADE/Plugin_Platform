@@ -1,3 +1,6 @@
+import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
+import NotesIcon from '@mui/icons-material/StickyNote2Outlined';
 import { formatDateTime } from '@platform/plugin-sdk';
 import type { Note } from './types';
 
@@ -15,9 +18,12 @@ export function NoteList({ notes, searching, emptyMessage, onEdit, onDelete }: P
   if (notes.length === 0) {
     return (
       <p className="empty">
-        {searching
-          ? 'No notes match your search.'
-          : (emptyMessage ?? 'No notes yet. Click “New note” to add the first one.')}
+        <NotesIcon fontSize="inherit" className="empty-icon" />
+        <span>
+          {searching
+            ? 'No notes match your search.'
+            : (emptyMessage ?? 'No notes yet. Click “New note” to add the first one.')}
+        </span>
       </p>
     );
   }
@@ -55,7 +61,7 @@ export function NoteList({ notes, searching, emptyMessage, onEdit, onDelete }: P
                       title="Edit"
                       onClick={() => onEdit(note)}
                     >
-                      ✎
+                      <EditIcon fontSize="inherit" />
                     </button>
                   )}
                   {onDelete && (
@@ -66,7 +72,7 @@ export function NoteList({ notes, searching, emptyMessage, onEdit, onDelete }: P
                       title="Delete"
                       onClick={() => onDelete(note)}
                     >
-                      🗑
+                      <DeleteIcon fontSize="inherit" />
                     </button>
                   )}
                 </td>

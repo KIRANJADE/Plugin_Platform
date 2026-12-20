@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router';
 import { usePlugins } from '../features/plugin-admin/hooks';
 import { useUiStore } from '../shared/state/uiStore';
-import { Icon } from '../shared/ui/Icon';
+import { Icon, pluginIconName } from '../shared/ui/Icon';
 import type { IconName } from '../shared/ui/Icon';
 import styles from './Sidebar.module.scss';
 
@@ -42,7 +42,7 @@ export function Sidebar(): React.JSX.Element {
       <Item to="/" end icon="grid" label="Dashboard" />
       {active.length > 0 && <p className={styles['section']}>Active plugins</p>}
       {active.map((plugin) => (
-        <Item key={plugin.id} to={`/plugin/${plugin.id}`} icon="box" label={plugin.name} />
+        <Item key={plugin.id} to={`/plugin/${plugin.id}`} icon={pluginIconName(plugin.id)} label={plugin.name} />
       ))}
       <p className={styles['section']}>Platform</p>
       <Item to="/plugins" icon="activity" label="Plugins" />

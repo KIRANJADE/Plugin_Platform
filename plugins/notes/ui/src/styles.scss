@@ -291,3 +291,26 @@ button {
   margin: 0.25rem 0 0.5rem;
   overflow-wrap: anywhere;
 }
+
+// MUI icons ship their sizing as emotion styles, which do not reach this Shadow DOM, so size them here.
+.MuiSvgIcon-root {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  font-size: 1.25rem;
+  vertical-align: middle;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.empty .empty-icon {
+  font-size: 2.5rem;
+  color: $muted;
+}
