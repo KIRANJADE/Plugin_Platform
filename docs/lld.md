@@ -300,21 +300,20 @@ See the brief section 12. Registry/lifecycle, event flow, API, circuit breaker a
 
 **Tokens.**
 
-- Access token: 15 minutes (`JWT_ACCESS_TTL_SECONDS`), returned in the JSON body, kept in browser memory only.
-- Refresh token: 7 days (`JWT_REFRESH_TTL_SECONDS`), sent only as an `httpOnly` cookie with path `/api/auth`. Only its id (`jti`) is stored, never the token.
+- Access token: 24 hours (`JWT_ACCESS_TTL_SECONDS`, 60 to 86400), returned in the JSON body and sent as `Authorization: Bearer`.
+- Refresh token: 7 days (`JWT_REFRESH_TTL_SECONDS`), returned in the JSON body and sent back in the body of `POST /auth/refresh`. Only its id (`jti`) is stored on the server, never the token.
 - Rotation: each refresh token works once. Using an old one is treated as theft and revokes all sessions of that user.
-- "Remember me" decides if the cookie is a session cookie or lasts 7 days.
-- Cookie flags: `SameSite=Lax` locally; `SameSite=None; Secure` in production. `COOKIE_SAMESITE` can override.
-- Deployment: the web app calls `/api` on its own domain and Vercel rewrites it to Render (`vercel.json`), so the cookie is first-party. Calling Render directly from another site would need third-party cookies, which Safari and private windows block, and a reload would then sign the user out. `TRUST_PROXY_HOPS=2` makes the rate limiter see the real client address behind both proxies.
+- Browser storage: both tokens and the user are saved under one key. "Remember me" ticked: `localStorage`; unticked: `sessionStorage`. No cookies, so no cross-site cookie problems between Vercel and Render, and no proxy is needed.
+- Trade-off: scripts running on the page can read these tokens (XSS). The app renders no untrusted HTML and plugin UIs run in a Shadow DOM, but an `httpOnly` cookie would be safer. Chosen by the owner for simplicity.
 
-**Routes.** `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Login is limited to 10 tries a minute per client. New error code `UNAUTHORIZED` (401). CORS now allows credentials for the allow-listed origin only.
+**Routes.** `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Login is limited to 10 tries a minute per client. New error code `UNAUTHORIZED` (401). CORS allows only the listed origin and the `Authorization` header.
 
 **Web.**
 
-- `authStore` (zustand, memory only): `checking`, `signedIn`, `signedOut`.
-- `createSessionService`: bootstrap on start, login, logout, and a single shared refresh, because two refreshes at once would look like token reuse.
-- The HTTP client adds the token, and on a 401 refreshes once and repeats the call. Calls to `/auth/*` are never repeated. Plugin UIs use the same client, so they get this for free and never see the token.
-- `ProtectedRoute` wraps the shell: it shows a spinner while checking, and sends signed-out users to `/login`, then back to the page they wanted (only in-app paths are accepted).
+- `authStore` (zustand): `signedIn` or `signedOut`, read from storage when the app starts, so a saved login opens the dashboard at once. A `storage` event listener keeps other tabs in step.
+- `createSessionService`: login, logout, and a single shared refresh (a Web Lock across tabs plus a re-read of storage, because two refreshes at once would look like token reuse). Nothing is refreshed on page load.
+- The HTTP client adds the token, and only on a 401 refreshes once and repeats the call. Calls to `/auth/*` are never repeated. Plugin UIs use the same client, so they get this for free and never see the token.
+- `ProtectedRoute` wraps the shell: it sends signed-out users to `/login`, then back to the page they wanted (only in-app paths are accepted).
 - `LoginPage`: react-hook-form with a zod schema (username 3 to 50 characters, password 8 to 128, both required), errors under each field, one general message for a wrong login, show or hide password, and a disabled button while sending. No OAuth, sign up or forgot password.
 
-**Limits.** One admin user and no user management. Two browser tabs refreshing at the same moment can trigger the reuse rule and sign the user out. The Vercel proxy adds a hop and a long Render cold start can time out the first request.
+**Limits.** One admin user and no user management. Tabs refreshing at the same moment are serialised with Web Locks; a browser without them could trigger the reuse rule in rare cases. A long Render cold start can time out the first request.

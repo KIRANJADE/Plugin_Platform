@@ -24,8 +24,6 @@ export interface Session {
   expiresIn: number;
   user: PublicUser;
   refreshToken: string;
-  /** Cookie lifetime in seconds, or null for a session cookie (no "remember me"). */
-  refreshCookieMaxAge: number | null;
 }
 
 interface AccessClaims {
@@ -73,7 +71,7 @@ export class AuthService {
     return created;
   }
 
-  async login(username: string, password: string, remember: boolean): Promise<Session> {
+  async login(username: string, password: string): Promise<Session> {
     const user = await this.store.findUserByUsername(username);
     const ok = await verifyPassword(password, user ? user.passwordHash : await getDummyHash());
     if (!user || !ok) {
@@ -81,7 +79,7 @@ export class AuthService {
       throw unauthorized('Invalid username or password');
     }
     await this.store.deleteExpired(this.clock().toISOString());
-    return this.issue(user, remember);
+    return this.issue(user);
   }
 
   /** Rotation: each refresh token works once. Presenting a used one revokes every session of that user. */
@@ -99,7 +97,7 @@ export class AuthService {
     const user = await this.store.findUserById(record.userId);
     if (!user) throw unauthorized('Session expired');
     await this.store.revokeRefresh(record.jti);
-    return this.issue(user, record.remember);
+    return this.issue(user);
   }
 
   /** Always succeeds from the caller's point of view; a bad or missing token is simply ignored. */
@@ -139,7 +137,7 @@ export class AuthService {
     }
   }
 
-  private async issue(user: UserRecord, remember: boolean): Promise<Session> {
+  private async issue(user: UserRecord): Promise<Session> {
     const { accessSecret, refreshSecret, accessTtlSeconds, refreshTtlSeconds } = this.settings;
     const jti = randomUUID();
     const accessClaims: AccessClaims = { sub: user.id, username: user.username, role: user.role, typ: 'access' };
@@ -153,14 +151,12 @@ export class AuthService {
       userId: user.id,
       expiresAt: new Date(this.clock().getTime() + refreshTtlSeconds * 1000).toISOString(),
       revoked: false,
-      remember,
     });
     return {
       accessToken,
       expiresIn: accessTtlSeconds,
       user: toPublic(user),
       refreshToken,
-      refreshCookieMaxAge: remember ? refreshTtlSeconds : null,
     };
   }
 }

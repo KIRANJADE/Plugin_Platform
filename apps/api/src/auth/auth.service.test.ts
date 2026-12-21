@@ -9,36 +9,31 @@ const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 describe('login', () => {
   it('returns an access token, a refresh token and the public user only', async () => {
     const { service } = await createTestAuth();
-    const session = await service.login(TEST_USER.username, TEST_USER.password, false);
+    const session = await service.login(TEST_USER.username, TEST_USER.password);
     expect(session.user).toMatchObject({ username: 'Admin', role: 'admin' });
+    expect(typeof session.refreshToken).toBe('string');
     expect(Object.keys(session.user).sort()).toEqual(['id', 'role', 'username']);
-    expect(session.expiresIn).toBe(900);
+    expect(session.expiresIn).toBe(86_400);
     await expect(service.verifyAccess(session.accessToken)).resolves.toMatchObject({ username: 'Admin' });
   });
 
   it('ignores the case of the username', async () => {
     const { service } = await createTestAuth();
-    await expect(service.login('aDMIN', TEST_USER.password, false)).resolves.toBeTruthy();
+    await expect(service.login('aDMIN', TEST_USER.password)).resolves.toBeTruthy();
   });
 
   it('gives the same error for a wrong password and an unknown user', async () => {
     const { service } = await createTestAuth();
-    const wrong = await service.login('Admin', 'nope-nope', false).catch((e: unknown) => e);
-    const unknown = await service.login('ghost', 'Admin@1234', false).catch((e: unknown) => e);
-    expect(await codeOf(service.login('Admin', 'nope-nope', false))).toBe('UNAUTHORIZED');
+    const wrong = await service.login('Admin', 'nope-nope').catch((e: unknown) => e);
+    const unknown = await service.login('ghost', 'Admin@1234').catch((e: unknown) => e);
+    expect(await codeOf(service.login('Admin', 'nope-nope'))).toBe('UNAUTHORIZED');
     expect((wrong as Error).message).toBe((unknown as Error).message);
     expect((wrong as Error).message).toBe('Invalid username or password');
   });
 
-  it('uses a session cookie unless remember me is set', async () => {
-    const { service } = await createTestAuth();
-    expect((await service.login('Admin', TEST_USER.password, false)).refreshCookieMaxAge).toBeNull();
-    expect((await service.login('Admin', TEST_USER.password, true)).refreshCookieMaxAge).toBe(604_800);
-  });
-
   it('stores only the id of the refresh token, never the token', async () => {
     const { service, store } = await createTestAuth();
-    const session = await service.login('Admin', TEST_USER.password, false);
+    const session = await service.login('Admin', TEST_USER.password);
     expect(JSON.stringify([...store.refresh.values()])).not.toContain(session.refreshToken);
     expect(store.refresh.size).toBe(1);
   });
@@ -63,7 +58,7 @@ describe('access tokens', () => {
       { secret: TEST_SETTINGS.accessSecret },
     );
     const forged = await jwt.signAsync(claims, { secret: 'x'.repeat(40) });
-    const session = await service.login('Admin', TEST_USER.password, false);
+    const session = await service.login('Admin', TEST_USER.password);
     for (const token of ['not-a-token', expired, forged, session.refreshToken, '']) {
       expect(await codeOf(service.verifyAccess(token))).toBe('UNAUTHORIZED');
     }
@@ -89,23 +84,16 @@ describe('access tokens', () => {
 describe('refresh rotation', () => {
   it('gives a new pair and the old refresh token stops working', async () => {
     const { service } = await createTestAuth();
-    const first = await service.login('Admin', TEST_USER.password, true);
+    const first = await service.login('Admin', TEST_USER.password);
     const second = await service.refresh(first.refreshToken);
     expect(second.refreshToken).not.toBe(first.refreshToken);
-    expect(second.refreshCookieMaxAge).toBe(604_800);
     await expect(service.verifyAccess(second.accessToken)).resolves.toMatchObject({ username: 'Admin' });
     expect(await codeOf(service.refresh(first.refreshToken))).toBe('UNAUTHORIZED');
   });
 
-  it('keeps a session cookie as a session cookie when refreshing', async () => {
-    const { service } = await createTestAuth();
-    const first = await service.login('Admin', TEST_USER.password, false);
-    expect((await service.refresh(first.refreshToken)).refreshCookieMaxAge).toBeNull();
-  });
-
   it('treats reuse of an old refresh token as theft and ends every session', async () => {
     const { service } = await createTestAuth();
-    const first = await service.login('Admin', TEST_USER.password, false);
+    const first = await service.login('Admin', TEST_USER.password);
     const second = await service.refresh(first.refreshToken);
     expect(await codeOf(service.refresh(first.refreshToken))).toBe('UNAUTHORIZED');
     expect(await codeOf(service.refresh(second.refreshToken))).toBe('UNAUTHORIZED');
@@ -114,7 +102,7 @@ describe('refresh rotation', () => {
   it('rejects a missing token, garbage, an access token and an expired record', async () => {
     let now = new Date('2026-01-01T00:00:00Z');
     const { service } = await createTestAuth({ clock: () => now });
-    const session = await service.login('Admin', TEST_USER.password, false);
+    const session = await service.login('Admin', TEST_USER.password);
     expect(await codeOf(service.refresh(undefined))).toBe('UNAUTHORIZED');
     expect(await codeOf(service.refresh('garbage'))).toBe('UNAUTHORIZED');
     expect(await codeOf(service.refresh(session.accessToken))).toBe('UNAUTHORIZED');
@@ -124,7 +112,7 @@ describe('refresh rotation', () => {
 
   it('rejects a refresh token whose user was removed', async () => {
     const { service, store } = await createTestAuth();
-    const session = await service.login('Admin', TEST_USER.password, false);
+    const session = await service.login('Admin', TEST_USER.password);
     store.users.clear();
     expect(await codeOf(service.refresh(session.refreshToken))).toBe('UNAUTHORIZED');
   });
@@ -133,7 +121,7 @@ describe('refresh rotation', () => {
 describe('logout', () => {
   it('revokes the refresh token so it cannot be used again', async () => {
     const { service } = await createTestAuth();
-    const session = await service.login('Admin', TEST_USER.password, false);
+    const session = await service.login('Admin', TEST_USER.password);
     await service.logout(session.refreshToken);
     expect(await codeOf(service.refresh(session.refreshToken))).toBe('UNAUTHORIZED');
   });

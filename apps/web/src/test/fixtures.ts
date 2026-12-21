@@ -20,6 +20,7 @@ export const errorBody = (code: string, message: string): { error: Record<string
 
 export const sessionBody = (token = 'access-1'): Record<string, unknown> => ({
   accessToken: token,
-  expiresIn: 900,
+  refreshToken: `refresh-for-${token}`,
+  expiresIn: 86400,
   user: { id: 'u1', username: 'Admin', role: 'admin' },
 });

@@ -24,11 +24,4 @@ describe('ProtectedRoute', () => {
     expect(screen.getByText('login page')).toBeInTheDocument();
     expect(screen.queryByText('secret page')).not.toBeInTheDocument();
   });
-
-  it('waits while the session is being checked, without flashing the login page', () => {
-    renderApp(tree, '/secret', { checking: true });
-    expect(screen.getByRole('status')).toHaveTextContent('Checking your session');
-    expect(screen.queryByText('login page')).not.toBeInTheDocument();
-    expect(screen.queryByText('secret page')).not.toBeInTheDocument();
-  });
 });

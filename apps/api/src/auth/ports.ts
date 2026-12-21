@@ -14,8 +14,6 @@ export interface RefreshRecord {
   userId: string;
   expiresAt: string;
   revoked: boolean;
-  /** "Remember me": the cookie outlives the browser session. */
-  remember: boolean;
 }
 
 export interface AuthStorePort {

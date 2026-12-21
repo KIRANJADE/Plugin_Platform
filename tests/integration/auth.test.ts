@@ -13,19 +13,14 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function boot(auth?: TestAuth): Promise<{ http: ReturnType<typeof request>; auth: TestAuth }> {
-  const ready = auth ?? (await createTestAuth());
-  app = await createApp({ host: createHost(), auth: ready, corsOrigins: ['http://localhost:5173'] });
-  return { http: request(app.getHttpServer()), auth: ready };
+async function boot(): Promise<{ http: ReturnType<typeof request>; auth: TestAuth }> {
+  const auth = await createTestAuth();
+  app = await createApp({ host: createHost(), auth, corsOrigins: ['http://localhost:5173'] });
+  return { http: request(app.getHttpServer()), auth };
 }
 
-const cookieOf = (res: request.Response): string => {
-  const raw = res.headers['set-cookie'] as unknown as string[] | undefined;
-  const found = raw?.find((c) => c.startsWith('refresh_token='));
-  if (!found) throw new Error('no refresh cookie');
-  return found;
-};
-const pair = (setCookie: string): string => setCookie.split(';')[0] ?? '';
+const login = (http: ReturnType<typeof request>): Promise<request.Response> =>
+  http.post('/api/auth/login').send(TEST_USER).expect(200);
 
 describe('guard', () => {
   it.each([
@@ -70,24 +65,26 @@ describe('guard', () => {
 
   it('does not accept a refresh token as an access token', async () => {
     const { http } = await boot();
-    const login = await http.post('/api/auth/login').send(TEST_USER).expect(200);
-    const refreshToken = decodeURIComponent(pair(cookieOf(login)).split('=')[1] ?? '');
-    await http.get('/api/plugins').set('Authorization', `Bearer ${refreshToken}`).expect(401);
+    const { body } = await login(http);
+    await http
+      .get('/api/plugins')
+      .set('Authorization', `Bearer ${body.refreshToken as string}`)
+      .expect(401);
   });
 });
 
 describe('login', () => {
-  it('signs in the demo admin and returns the token in the body, the refresh token in an httpOnly cookie', async () => {
+  it('signs in the demo admin and returns both tokens, valid for 24 hours', async () => {
     const { http } = await boot();
-    const res = await http.post('/api/auth/login').send(TEST_USER).expect(200);
-    expect(res.body).toMatchObject({ expiresIn: 900, user: { username: 'Admin', role: 'admin' } });
+    const res = await login(http);
+    expect(res.body).toMatchObject({ expiresIn: 86_400, user: { username: 'Admin', role: 'admin' } });
     expect(typeof res.body.accessToken).toBe('string');
-    expect(JSON.stringify(res.body)).not.toContain('refresh');
-    const cookie = cookieOf(res);
-    expect(cookie).toContain('HttpOnly');
-    expect(cookie).toContain('Path=/api/auth');
-    expect(cookie).toContain('SameSite=Lax');
-    expect(cookie).not.toMatch(/Max-Age|Expires/i);
+    expect(typeof res.body.refreshToken).toBe('string');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const claims = JSON.parse(
+      Buffer.from((res.body.accessToken as string).split('.')[1] ?? '', 'base64url').toString(),
+    );
+    expect(claims.exp - claims.iat).toBe(86_400);
     const me = await http
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${res.body.accessToken as string}`)
@@ -95,21 +92,17 @@ describe('login', () => {
     expect(me.body).toEqual({ user: { id: expect.any(String), username: 'Admin', role: 'admin' } });
   });
 
-  it('makes the cookie last when remember me is set', async () => {
+  it('returns no password or hash anywhere', async () => {
     const { http } = await boot();
-    const res = await http
-      .post('/api/auth/login')
-      .send({ ...TEST_USER, remember: true })
-      .expect(200);
-    expect(cookieOf(res)).toContain('Max-Age=604800');
+    const res = await login(http);
+    expect(JSON.stringify(res.body)).not.toMatch(/passw|scrypt/i);
   });
 
-  it('answers the same 401 for a wrong password and an unknown user, and sets no cookie', async () => {
+  it('answers the same 401 for a wrong password and an unknown user', async () => {
     const { http } = await boot();
     const wrong = await http.post('/api/auth/login').send({ username: 'Admin', password: 'wrong-pass' }).expect(401);
     const ghost = await http.post('/api/auth/login').send({ username: 'ghost', password: 'Admin@1234' }).expect(401);
     expect(wrong.body.error.message).toBe(ghost.body.error.message);
-    expect(wrong.headers['set-cookie']).toBeUndefined();
   });
 
   it.each([
@@ -134,59 +127,54 @@ describe('login', () => {
     expect(res.body.error.code).toBe('RATE_LIMITED');
   });
 
-  it('allows the web origin to send cookies (CORS credentials) and no other origin', async () => {
+  it('answers the CORS preflight for the web origin with the Authorization header allowed', async () => {
     const { http } = await boot();
-    const ok = await http.post('/api/auth/login').set('Origin', 'http://localhost:5173').send(TEST_USER).expect(200);
-    expect(ok.headers['access-control-allow-credentials']).toBe('true');
-    expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:5173');
-    const other = await http.post('/api/auth/login').set('Origin', 'http://evil.test').send(TEST_USER).expect(200);
-    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+    const res = await http
+      .options('/api/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'authorization,content-type')
+      .expect(204);
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect(res.headers['access-control-allow-headers']).toMatch(/authorization/i);
   });
 });
 
 describe('refresh and logout over HTTP', () => {
-  it('refreshes with the cookie, rotates it, and the old cookie then fails', async () => {
+  it('refreshes with the refresh token, rotates it, and the old one then fails', async () => {
     const { http } = await boot();
-    const login = await http.post('/api/auth/login').send(TEST_USER).expect(200);
-    const oldCookie = pair(cookieOf(login));
-    const refreshed = await http.post('/api/auth/refresh').set('Cookie', oldCookie).expect(200);
-    const newCookie = pair(cookieOf(refreshed));
-    expect(newCookie).not.toBe(oldCookie);
+    const first = (await login(http)).body as { refreshToken: string };
+    const refreshed = await http.post('/api/auth/refresh').send({ refreshToken: first.refreshToken }).expect(200);
+    expect(refreshed.body.refreshToken).not.toBe(first.refreshToken);
     await http
       .get('/api/plugins')
       .set('Authorization', `Bearer ${refreshed.body.accessToken as string}`)
       .expect(200);
-    const reuse = await http.post('/api/auth/refresh').set('Cookie', oldCookie).expect(401);
-    expect(reuse.headers['set-cookie']?.[0]).toContain('refresh_token=;');
-    await http.post('/api/auth/refresh').set('Cookie', newCookie).expect(401);
+    await http.post('/api/auth/refresh').send({ refreshToken: first.refreshToken }).expect(401);
+    // reuse of the old token is treated as theft, so the new one is dead too
+    await http.post('/api/auth/refresh').send({ refreshToken: refreshed.body.refreshToken }).expect(401);
   });
 
-  it('answers 401 without a cookie or with a garbage cookie', async () => {
+  it('answers 401 for a missing, garbage, or access token', async () => {
     const { http } = await boot();
+    const { body } = await login(http);
+    await http.post('/api/auth/refresh').send({}).expect(401);
     await http.post('/api/auth/refresh').expect(401);
-    await http.post('/api/auth/refresh').set('Cookie', 'refresh_token=garbage').expect(401);
-    await http.post('/api/auth/refresh').set('Cookie', 'refresh_token=%E0%A4%A').expect(401);
+    await http.post('/api/auth/refresh').send({ refreshToken: 'garbage' }).expect(401);
+    await http.post('/api/auth/refresh').send({ refreshToken: body.accessToken }).expect(401);
+    await http.post('/api/auth/refresh').send({ refreshToken: 5 }).expect(401);
   });
 
-  it('logs out: the cookie is cleared and the refresh token stops working', async () => {
+  it('logs out: the refresh token stops working', async () => {
     const { http } = await boot();
-    const login = await http.post('/api/auth/login').send(TEST_USER).expect(200);
-    const cookie = pair(cookieOf(login));
-    const out = await http.post('/api/auth/logout').set('Cookie', cookie).expect(200, { signedOut: true });
-    expect(out.headers['set-cookie']?.[0]).toContain('refresh_token=;');
-    await http.post('/api/auth/refresh').set('Cookie', cookie).expect(401);
+    const { body } = await login(http);
+    await http.post('/api/auth/logout').send({ refreshToken: body.refreshToken }).expect(200, { signedOut: true });
+    await http.post('/api/auth/refresh').send({ refreshToken: body.refreshToken }).expect(401);
   });
 
-  it('logout without a cookie still succeeds', async () => {
+  it('logout without a token still succeeds', async () => {
     const { http } = await boot();
     await http.post('/api/auth/logout').expect(200);
-  });
-
-  it('marks the cookie Secure and SameSite=None when configured for cross-site use', async () => {
-    const auth = await createTestAuth();
-    const { http } = await boot({ ...auth, cookie: { secure: true, sameSite: 'none' } });
-    const res = await http.post('/api/auth/login').send(TEST_USER).expect(200);
-    expect(cookieOf(res)).toMatch(/Secure/);
-    expect(cookieOf(res)).toContain('SameSite=None');
+    await http.post('/api/auth/logout').send({ refreshToken: 'garbage' }).expect(200);
   });
 });

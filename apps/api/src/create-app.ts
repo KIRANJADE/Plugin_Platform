@@ -18,8 +18,7 @@ export interface AppOptions {
   bodyLimit?: string;
   rateLimit?: { ttlMs: number; limit: number };
   swagger?: boolean;
-  /** Number of proxies in front of the API (0 or undefined: none), so the real client IP is used for rate limits. */
-  trustProxy?: number;
+  trustProxy?: boolean;
 }
 
 /** Builds the HTTP app. Shared by main.ts and the HTTP tests. */
@@ -32,13 +31,12 @@ export async function createApp(options: AppOptions): Promise<INestApplication> 
     }),
     { logger: false, bodyParser: false },
   );
-  if (options.trustProxy)
-    (app.getHttpAdapter().getInstance() as express.Express).set('trust proxy', options.trustProxy);
+  if (options.trustProxy) (app.getHttpAdapter().getInstance() as express.Express).set('trust proxy', 1);
   app.use(requestId);
   app.use(helmet());
   app.use(express.json({ limit: options.bodyLimit ?? '16kb' }));
   app.use(bodyErrorHandler);
-  app.enableCors({ origin: options.corsOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE'], credentials: true });
+  app.enableCors({ origin: options.corsOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE'] });
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new AllExceptionsFilter(options.host.logger));
   if (options.swagger) {

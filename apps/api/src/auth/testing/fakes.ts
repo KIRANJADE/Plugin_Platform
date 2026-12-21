@@ -42,7 +42,7 @@ export class InMemoryAuthStore implements AuthStorePort {
 export const TEST_SETTINGS: AuthSettings = {
   accessSecret: 'test-access-secret-0123456789abcdef0123',
   refreshSecret: 'test-refresh-secret-0123456789abcdef012',
-  accessTtlSeconds: 900,
+  accessTtlSeconds: 86_400,
   refreshTtlSeconds: 604_800,
 };
 
@@ -61,5 +61,5 @@ export async function createTestAuth(
   const store = new InMemoryAuthStore();
   const service = new AuthService(store, { ...TEST_SETTINGS, ...options.settings }, quietLogger, options.clock);
   await service.ensureAdmin(TEST_USER.username, TEST_USER.password);
-  return { service, store, cookie: { secure: false, sameSite: 'lax' } };
+  return { service, store };
 }

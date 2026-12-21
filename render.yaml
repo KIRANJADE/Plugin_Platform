@@ -28,8 +28,5 @@ services:
         generateValue: true
       - key: ADMIN_PASSWORD
         sync: false
-      # Vercel forwards /api to this service, so two proxies are in front of it.
-      - key: TRUST_PROXY_HOPS
-        value: 2
       - key: CORS_ORIGINS
         sync: false

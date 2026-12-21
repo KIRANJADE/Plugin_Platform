@@ -60,10 +60,10 @@ async function main(): Promise<void> {
 
   const app = await createApp({
     host,
-    auth: { service: authService, cookie: config.cookie },
+    auth: { service: authService },
     corsOrigins: config.CORS_ORIGINS,
     swagger: config.ENABLE_SWAGGER ?? config.NODE_ENV !== 'production',
-    trustProxy: config.NODE_ENV === 'production' ? config.TRUST_PROXY_HOPS : 0,
+    trustProxy: config.NODE_ENV === 'production',
   });
   app.enableShutdownHooks();
   process.once('SIGTERM', () => void client.close());

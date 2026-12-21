@@ -66,7 +66,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same steps on every push.
 The whole app needs a login. Demo user: **Admin** / **Admin@1234** (created on first start; set `ADMIN_USERNAME` and `ADMIN_PASSWORD` to change it, and always change the password on a public deploy).
 
 - The API needs `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (two different random strings of 32+ characters, for example `openssl rand -base64 48`). Without them it refuses to start.
-- Sign in gives a short-lived access token (15 minutes, kept in browser memory) and a refresh token in an `httpOnly` cookie (7 days; a session cookie unless "Remember me" is ticked). The web app refreshes the access token by itself.
+- Sign in gives an access token (24 hours) and a refresh token (7 days). The browser saves both: in `localStorage` when "Remember me" is ticked (survives closing the browser), otherwise in `sessionStorage` (ends when the tab closes). A saved login opens the dashboard directly, with no network call. The refresh call happens only after the API answers 401. No cookies are used.
 - Refresh tokens are used once and replaced. Signing out revokes the token.
 - `GET /api/health` is public (the host uses it). Everything else returns 401 without a token. Swagger: use "Authorize" with the access token from `POST /api/auth/login`.
 
@@ -86,8 +86,8 @@ Config in the repo: `vercel.json` (web build and SPA routing) and `render.yaml` 
 Steps, in this order:
 
 1. **Atlas**: Network Access allows `0.0.0.0/0` (Render's free tier has no fixed IP). Keep your connection string private.
-2. **Render**: New, Blueprint, pick this repo. It reads `render.yaml`. Set `MONGODB_URI` (your Atlas string), `ADMIN_PASSWORD` (your own) and `CORS_ORIGINS` (the Vercel URL, set after step 3; only needed if you call the API from another origin) and `TRUST_PROXY_HOPS` = `2`. Deploy, then note the API URL.
-3. **Vercel**: Add New Project, import this repo, keep the root directory as the repo root (settings come from `vercel.json`). Add the environment variable `VITE_API_BASE_URL` = `/api`. `vercel.json` forwards `/api/*` to the Render API (change the address in it if your Render URL differs), so the browser sees one site and the login cookie is a normal first-party cookie. Deploy, then note the web URL.
+2. **Render**: New, Blueprint, pick this repo. It reads `render.yaml`. Set `MONGODB_URI` (your Atlas string), `ADMIN_PASSWORD` (your own) and `CORS_ORIGINS` (the Vercel URL, set after step 3). Deploy, then note the API URL.
+3. **Vercel**: Add New Project, import this repo, keep the root directory as the repo root (settings come from `vercel.json`). Add the environment variable `VITE_API_BASE_URL` = `<Render API URL>/api`. Deploy, then note the web URL.
 4. **Render again**: set `CORS_ORIGINS` to the exact Vercel URL (no trailing slash) and redeploy.
 5. **Data**: run `npm run seed -w @platform/api` once with `MONGODB_URI` set (it is optional sample data and safe to repeat).
 
@@ -97,7 +97,7 @@ Costs and limits: Vercel Hobby, Render Free and Atlas M0 are free. The Render fr
 
 Teardown: delete the Render service, delete the Vercel project, then drop the database or the Atlas cluster.
 
-Render creates `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` for you (from `render.yaml`). The browser talks only to the Vercel address, which forwards `/api/*` to Render, so the refresh cookie is first-party and also works in Safari and private windows. Set `TRUST_PROXY_HOPS=2` on Render (two proxies in front) so rate limits use the real client address.
+Render creates `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` for you (from `render.yaml`). Tokens are sent in the `Authorization` header and the refresh body, not in cookies, so the web app and the API can live on different domains and it works in Safari and private windows. Tokens in browser storage can be read by injected scripts (XSS), so keep the app free of untrusted HTML.
 
 ## Known limits
 

@@ -18,7 +18,6 @@ export const adminUser = { id: 'u1', username: 'Admin', role: 'admin' } as const
 /** A session that does nothing on the network. Tests of the real one live in session.test.ts. */
 export function fakeSession(overrides: Partial<SessionService> = {}): SessionService {
   return {
-    bootstrap: async () => undefined,
     login: async () => undefined,
     logout: async () => void useAuthStore.getState().signOut(),
     refresh: async () => null,
@@ -29,16 +28,20 @@ export function fakeSession(overrides: Partial<SessionService> = {}): SessionSer
 interface RenderOptions {
   /** Most tests are about pages behind the login, so the user starts signed in. */
   signedIn?: boolean;
-  /** Set to "checking" to test the moment before the first refresh finishes. */
-  checking?: boolean;
   session?: SessionService;
 }
 
 export function renderApp(ui: ReactElement, route: InitialEntry = '/', options: RenderOptions = {}): RenderResult {
   useUiStore.setState({ toasts: [], sidebarOpen: false });
-  if (options.signedIn === false) useAuthStore.setState({ status: 'signedOut', user: null, accessToken: null });
-  else useAuthStore.setState({ status: 'signedIn', user: adminUser, accessToken: 'test-token' });
-  if (options.checking) useAuthStore.setState({ status: 'checking', user: null, accessToken: null });
+  if (options.signedIn === false)
+    useAuthStore.setState({ status: 'signedOut', user: null, accessToken: null, refreshToken: null });
+  else
+    useAuthStore.setState({
+      status: 'signedIn',
+      user: adminUser,
+      accessToken: 'test-token',
+      refreshToken: 'test-refresh',
+    });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <ApiProvider client={createHttpClient(API)}>

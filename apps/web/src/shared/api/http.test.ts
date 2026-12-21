@@ -50,7 +50,7 @@ describe('http client with auth', () => {
   const unauthorized = (): Response =>
     HttpResponse.json(errorBody('UNAUTHORIZED', 'Invalid or expired token'), { status: 401 });
 
-  it('sends the access token and asks the browser to include cookies', async () => {
+  it('sends the access token and no cookies', async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const authed = createHttpClient(API, fetchSpy as unknown as typeof fetch, {
       getToken: () => 'tok-1',
@@ -58,7 +58,7 @@ describe('http client with auth', () => {
     });
     await authed.get('/x');
     const init = (fetchSpy.mock.calls[0] as unknown as [string, RequestInit])[1];
-    expect(init.credentials).toBe('include');
+    expect(init.credentials).toBeUndefined();
     expect(init.headers).toMatchObject({ Authorization: 'Bearer tok-1' });
   });
 
@@ -88,6 +88,7 @@ describe('http client with auth', () => {
     await expect(authed.post('/x', { a: 1 })).resolves.toEqual({ done: true });
     expect(calls).toEqual(['Bearer old', 'Bearer new']);
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledWith('old');
   });
 
   it('gives up with the 401 error when the refresh fails', async () => {

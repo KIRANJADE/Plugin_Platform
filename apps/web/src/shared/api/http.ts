@@ -17,8 +17,8 @@ export class ApiError extends Error {
 /** Lets the client sign requests and recover once from an expired access token. */
 export interface AuthHooks {
   getToken: () => string | null;
-  /** Gets a new access token (using the refresh cookie). Returns null when the user is signed out. */
-  refresh: () => Promise<string | null>;
+  /** Gets a new access token after `staleToken` was rejected. Returns null when the user has to sign in again. */
+  refresh: (staleToken: string | null) => Promise<string | null>;
 }
 
 export interface HttpClient {
@@ -44,7 +44,7 @@ async function readJson(res: Response): Promise<unknown> {
 
 /**
  * Thin typed wrapper over fetch. Throws ApiError with a readable message; never leaks raw responses.
- * With `auth` hooks it sends the access token and, on a 401, refreshes it once and repeats the call.
+ * With `auth` hooks it sends the access token. Only when the API answers 401 does it refresh once and repeat the call.
  * Calls to /auth/* are never repeated, so a wrong password is just a wrong password.
  */
 export function createHttpClient(
@@ -68,8 +68,6 @@ export function createHttpClient(
       const init: RequestInit = {
         method,
         headers,
-        // Needed so the browser sends and stores the refresh cookie.
-        credentials: 'include',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       };
       if (body !== undefined) init.body = JSON.stringify(body);
@@ -81,9 +79,10 @@ export function createHttpClient(
   }
 
   async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
-    let { res, data } = await send(method, path, body, auth?.getToken() ?? null);
+    const token = auth?.getToken() ?? null;
+    let { res, data } = await send(method, path, body, token);
     if (res.status === 401 && auth && !path.startsWith('/auth/')) {
-      const fresh = await auth.refresh();
+      const fresh = await auth.refresh(token);
       if (fresh) ({ res, data } = await send(method, path, body, fresh));
     }
     if (!res.ok) {
