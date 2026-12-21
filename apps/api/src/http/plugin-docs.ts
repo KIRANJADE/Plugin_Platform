@@ -17,6 +17,7 @@ export function addPluginPaths(document: OpenAPIObject, host: HostServices): Ope
     const pathParams = [...route.path.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => m[1] ?? '');
     const operation = {
       tags: [host.registry.require(pluginId).manifest.name],
+      security: [{ bearer: [] }],
       summary: route.docs?.summary ?? `${route.method} ${route.path}`,
       parameters: [
         ...pathParams.map((name) => ({ name, in: 'path', required: true, schema: { type: 'string' } })),
@@ -39,6 +40,7 @@ export function addPluginPaths(document: OpenAPIObject, host: HostServices): Ope
         '200': { description: 'OK' },
         '201': { description: 'Created' },
         '400': { description: 'VALIDATION_ERROR' },
+        '401': { description: 'UNAUTHORIZED' },
         '404': { description: 'NOT_FOUND or PLUGIN_NOT_FOUND' },
         '409': { description: 'PLUGIN_DISABLED' },
       },

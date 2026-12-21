@@ -16,7 +16,9 @@ export function Header(): React.JSX.Element {
       >
         ☰
       </button>
-      <HealthIndicator />
+      <div className={styles['right']}>
+        <HealthIndicator />
+      </div>
     </header>
   );
 }

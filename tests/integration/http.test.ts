@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createAuditPlugin } from '../../plugins/audit/api/src/index.js';
 import { createNotesPlugin } from '../../plugins/notes/api/src/index.js';
 import { createApp } from '../../apps/api/src/create-app.js';
+import { createTestAuth, TEST_USER } from '../../apps/api/src/auth/testing/fakes.js';
 import { createHost } from '../../apps/api/src/core/testing/fakes.js';
 import type { Host } from '../../apps/api/src/core/testing/fakes.js';
 
@@ -17,10 +18,11 @@ afterEach(async () => {
   app = undefined;
 });
 
+/** Boots the app and signs in as Admin, so every request of `http` carries the access token. */
 async function boot(rateLimit?: {
   ttlMs: number;
   limit: number;
-}): Promise<{ http: ReturnType<typeof request>; host: Host }> {
+}): Promise<{ http: ReturnType<typeof request.agent>; host: Host }> {
   const host = createHost();
   host.loader.plugins.set('plugins/notes/api', createNotesPlugin());
   host.loader.plugins.set('plugins/audit/api', createAuditPlugin());
@@ -28,12 +30,16 @@ async function boot(rateLimit?: {
   await host.registry.register(manifest('audit'));
   await host.lifecycle.enable('notes');
   await host.lifecycle.enable('audit');
+  const auth = await createTestAuth();
   app = await createApp({
     host,
+    auth,
     corsOrigins: ['http://localhost:5173'],
     ...(rateLimit ? { rateLimit } : {}),
   });
-  return { http: request(app.getHttpServer()), host };
+  const login = await request(app.getHttpServer()).post('/api/auth/login').send(TEST_USER).expect(200);
+  const http = request.agent(app.getHttpServer()).set('Authorization', `Bearer ${login.body.accessToken as string}`);
+  return { http, host };
 }
 
 describe('plugin admin API', () => {
@@ -186,7 +192,7 @@ describe('API docs', () => {
     await host.registry.register(manifest('audit'));
     await host.lifecycle.enable('notes');
     await host.lifecycle.enable('audit');
-    app = await createApp({ host, corsOrigins: [], swagger: true });
+    app = await createApp({ host, auth: await createTestAuth(), corsOrigins: [], swagger: true });
     const res = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
     const paths = res.body.paths as Record<string, Record<string, { tags: string[]; summary: string }>>;
     expect(Object.keys(paths['/api/plugins/notes/notes'] ?? {}).sort()).toEqual(['get', 'post']);

@@ -14,6 +14,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Lets the client sign requests and recover once from an expired access token. */
+export interface AuthHooks {
+  getToken: () => string | null;
+  /** Gets a new access token (using the refresh cookie). Returns null when the user is signed out. */
+  refresh: () => Promise<string | null>;
+}
+
 export interface HttpClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
@@ -35,23 +42,50 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-/** Thin typed wrapper over fetch. Throws ApiError with a readable message; never leaks raw responses. */
-export function createHttpClient(baseUrl: string, fetchImpl: typeof fetch = (...args) => fetch(...args)): HttpClient {
+/**
+ * Thin typed wrapper over fetch. Throws ApiError with a readable message; never leaks raw responses.
+ * With `auth` hooks it sends the access token and, on a 401, refreshes it once and repeats the call.
+ * Calls to /auth/* are never repeated, so a wrong password is just a wrong password.
+ */
+export function createHttpClient(
+  baseUrl: string,
+  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  auth?: AuthHooks,
+): HttpClient {
   const root = baseUrl.replace(/\/+$/, '');
 
-  async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  async function send(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body: unknown,
+    token: string | null,
+  ): Promise<{ res: Response; data: unknown }> {
     let res: Response;
     try {
-      const init: RequestInit = { method, signal: AbortSignal.timeout(TIMEOUT_MS) };
-      if (body !== undefined) {
-        init.headers = { 'Content-Type': 'application/json' };
-        init.body = JSON.stringify(body);
-      }
+      const headers: Record<string, string> = {};
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const init: RequestInit = {
+        method,
+        headers,
+        // Needed so the browser sends and stores the refresh cookie.
+        credentials: 'include',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      };
+      if (body !== undefined) init.body = JSON.stringify(body);
       res = await fetchImpl(`${root}${path}`, init);
     } catch {
       throw new ApiError('NETWORK_ERROR', 'Cannot reach the server. Check your connection and try again.', 0);
     }
-    const data = await readJson(res);
+    return { res, data: await readJson(res) };
+  }
+
+  async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+    let { res, data } = await send(method, path, body, auth?.getToken() ?? null);
+    if (res.status === 401 && auth && !path.startsWith('/auth/')) {
+      const fresh = await auth.refresh();
+      if (fresh) ({ res, data } = await send(method, path, body, fresh));
+    }
     if (!res.ok) {
       if (isErrorBody(data)) {
         throw new ApiError(data.error.code, data.error.message, res.status, data.error.requestId);

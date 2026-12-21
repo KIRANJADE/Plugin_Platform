@@ -7,7 +7,7 @@ services:
     region: singapore
     buildCommand: npm ci --include=dev && npm run build:sdk && npm run build:plugins && npm run build:api
     startCommand: node apps/api/dist/main.js
-    healthCheckPath: /api/plugins
+    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: NODE_VERSION
@@ -21,6 +21,12 @@ services:
       - key: MONGODB_DB
         value: plugin-platform
       - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
         sync: false
       - key: CORS_ORIGINS
         sync: false

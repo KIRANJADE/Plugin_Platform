@@ -33,6 +33,16 @@ describe('shell', () => {
     expect(nav.getByRole('link', { name: 'Plugins' })).toBeInTheDocument();
   });
 
+  it('shows the user name and Sign out at the bottom of the sidebar, not in the top bar', async () => {
+    api([pluginView()]);
+    renderApp(<AppRoutes loadModule={goodLoader} />);
+    const nav = within(await screen.findByRole('navigation', { name: 'Main' }));
+    expect(nav.getByText('Admin')).toBeInTheDocument();
+    expect(nav.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).queryByText('Admin')).not.toBeInTheDocument();
+  });
+
   it('renders an active plugin from the registry', async () => {
     api([pluginView(), audit]);
     renderApp(<AppRoutes loadModule={goodLoader} />, '/plugin/notes');

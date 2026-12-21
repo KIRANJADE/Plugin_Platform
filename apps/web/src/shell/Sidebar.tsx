@@ -1,4 +1,9 @@
-import { NavLink } from 'react-router';
+import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined';
+import { useQueryClient } from '@tanstack/react-query';
+import { NavLink, useNavigate } from 'react-router';
+import { useAuthStore } from '../features/auth/authStore';
+import { useSession } from '../features/auth/SessionContext';
 import { usePlugins } from '../features/plugin-admin/hooks';
 import { useUiStore } from '../shared/state/uiStore';
 import { Icon, pluginIconName } from '../shared/ui/Icon';
@@ -31,7 +36,19 @@ function Item({
 export function Sidebar(): React.JSX.Element {
   const plugins = usePlugins();
   const open = useUiStore((s) => s.sidebarOpen);
+  const user = useAuthStore((s) => s.user);
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const closeSidebar = useUiStore((s) => s.closeSidebar);
   const active = plugins.data?.filter((p) => p.state === 'active') ?? [];
+
+  const signOut = async (): Promise<void> => {
+    await session.logout();
+    queryClient.clear(); // nothing from this user stays in memory
+    closeSidebar();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <nav className={`${styles['sidebar']} ${open ? styles['open'] : ''}`} aria-label="Main">
@@ -46,6 +63,18 @@ export function Sidebar(): React.JSX.Element {
       ))}
       <p className={styles['section']}>Platform</p>
       <Item to="/plugins" icon="activity" label="Plugins" />
+      <div className={styles['account']}>
+        {user && (
+          <p className={styles['user']}>
+            <PersonOutlineOutlinedIcon fontSize="small" />
+            <span>{user.username}</span>
+          </p>
+        )}
+        <button type="button" className={styles['signOut']} onClick={() => void signOut()}>
+          <LogoutOutlinedIcon fontSize="small" />
+          <span>Sign out</span>
+        </button>
+      </div>
     </nav>
   );
 }

@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import express from 'express';
 import helmet from 'helmet';
+import type { AuthRuntime } from './auth/auth.runtime.js';
 import type { HostServices } from './core/compose.js';
 import { bodyErrorHandler } from './http/body-error.middleware.js';
 import { AllExceptionsFilter } from './http/all-exceptions.filter.js';
@@ -12,6 +13,7 @@ import { requestId } from './http/request-id.middleware.js';
 
 export interface AppOptions {
   host: HostServices;
+  auth: AuthRuntime;
   corsOrigins: string[];
   bodyLimit?: string;
   rateLimit?: { ttlMs: number; limit: number };
@@ -22,7 +24,11 @@ export interface AppOptions {
 /** Builds the HTTP app. Shared by main.ts and the HTTP tests. */
 export async function createApp(options: AppOptions): Promise<INestApplication> {
   const app = await NestFactory.create(
-    PlatformModule.register({ host: options.host, rateLimit: options.rateLimit ?? { ttlMs: 60_000, limit: 120 } }),
+    PlatformModule.register({
+      host: options.host,
+      auth: options.auth,
+      rateLimit: options.rateLimit ?? { ttlMs: 60_000, limit: 120 },
+    }),
     { logger: false, bodyParser: false },
   );
   if (options.trustProxy) (app.getHttpAdapter().getInstance() as express.Express).set('trust proxy', 1);
@@ -30,11 +36,11 @@ export async function createApp(options: AppOptions): Promise<INestApplication> 
   app.use(helmet());
   app.use(express.json({ limit: options.bodyLimit ?? '16kb' }));
   app.use(bodyErrorHandler);
-  app.enableCors({ origin: options.corsOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE'] });
+  app.enableCors({ origin: options.corsOrigins, methods: ['GET', 'POST', 'PUT', 'DELETE'], credentials: true });
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new AllExceptionsFilter(options.host.logger));
   if (options.swagger) {
-    const config = new DocumentBuilder().setTitle('Plugin Platform API').setVersion('1').build();
+    const config = new DocumentBuilder().setTitle('Plugin Platform API').setVersion('1').addBearerAuth().build();
     const document = addPluginPaths(SwaggerModule.createDocument(app, config), options.host);
     SwaggerModule.setup('api/docs', app, document);
   }

@@ -285,3 +285,35 @@ See the brief section 12. Registry/lifecycle, event flow, API, circuit breaker a
 **Swagger.** Plugin routes are dynamic, so `addPluginPaths` adds them to the OpenAPI document at startup from each active plugin's route list and `docs` (summary, query, body example). Only plugins active at startup are listed; restart the API to refresh. Swagger is on when `ENABLE_SWAGGER=true` (or NODE_ENV is not production).
 
 **UI.** The Notes page has Edit and Delete buttons per row. Edit reuses the form modal, prefilled. Delete opens a "Delete this note?" modal with Cancel and Delete. The dashboard widget stays read only.
+
+## 20. Login, JWT and refresh tokens (added later)
+
+**Why.** Before this, anyone with the URL could use the app and switch plugins off. Now every API route needs a signed-in user.
+
+**Parts (API, `apps/api/src/auth`).**
+
+- `AuthService`: login, refresh, logout, verify. Uses `@nestjs/jwt`. Tokens are HS256, signed with two different secrets, and carry a `typ` claim (`access` or `refresh`) so one cannot be used as the other.
+- `AuthStorePort` with a Mongo adapter (`auth_users`, `auth_refresh_tokens`) and an in-memory fake for tests. Plugins cannot reach these collections.
+- Passwords: salted `scrypt` (Node built-in). Login with an unknown user still does one hash check, so the two failure cases look the same in time and in message.
+- `AuthGuard` is a global guard after the rate limiter. Routes marked `@Public()` skip it: login, refresh, logout and `/health`.
+- The first admin user is created on start from `ADMIN_USERNAME` and `ADMIN_PASSWORD`. An existing user is never changed.
+
+**Tokens.**
+
+- Access token: 15 minutes (`JWT_ACCESS_TTL_SECONDS`), returned in the JSON body, kept in browser memory only.
+- Refresh token: 7 days (`JWT_REFRESH_TTL_SECONDS`), sent only as an `httpOnly` cookie with path `/api/auth`. Only its id (`jti`) is stored, never the token.
+- Rotation: each refresh token works once. Using an old one is treated as theft and revokes all sessions of that user.
+- "Remember me" decides if the cookie is a session cookie or lasts 7 days.
+- Cookie flags: `SameSite=Lax` locally; `SameSite=None; Secure` in production (web and API are on different sites). `COOKIE_SAMESITE` can override.
+
+**Routes.** `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Login is limited to 10 tries a minute per client. New error code `UNAUTHORIZED` (401). CORS now allows credentials for the allow-listed origin only.
+
+**Web.**
+
+- `authStore` (zustand, memory only): `checking`, `signedIn`, `signedOut`.
+- `createSessionService`: bootstrap on start, login, logout, and a single shared refresh, because two refreshes at once would look like token reuse.
+- The HTTP client adds the token, and on a 401 refreshes once and repeats the call. Calls to `/auth/*` are never repeated. Plugin UIs use the same client, so they get this for free and never see the token.
+- `ProtectedRoute` wraps the shell: it shows a spinner while checking, and sends signed-out users to `/login`, then back to the page they wanted (only in-app paths are accepted).
+- `LoginPage`: react-hook-form with a zod schema (username 3 to 50 characters, password 8 to 128, both required), errors under each field, one general message for a wrong login, show or hide password, and a disabled button while sending. No OAuth, sign up or forgot password.
+
+**Limits.** One admin user and no user management. Two browser tabs refreshing at the same moment can trigger the reuse rule and sign the user out. Safari blocks the cross-site cookie, so a reload there needs a new sign in unless the API is served from the web domain.

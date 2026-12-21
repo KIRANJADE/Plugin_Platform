@@ -27,6 +27,9 @@ Every package or tooling choice approved by the owner. Nothing is installed befo
 | 2026-12-19 | Web               | Forms: `react-hook-form` + `zod` + `@hookform/resolvers` (the resolver package is required to connect zod to react-hook-form) | see package-lock      | Owner choice                                                                                              |
 | 2026-12-19 | Web tests         | Vitest + React Testing Library (`@testing-library/react`, `/dom`, `/user-event`, `/jest-dom`) + `jsdom` + `msw`               | see package-lock      | Owner choice (MSW for API mocking)                                                                        |
 | 2026-12-20 | Web icons         | `@mui/icons-material` with its required peers `@mui/material`, `@emotion/react`, `@emotion/styled` (shell and Notes UI)       | see package-lock      | Owner choice: replace all hand-drawn SVG icons with MUI icons                                             |
+| 2026-12-21 | Backend login     | `@nestjs/jwt` (JWT sign and verify; brings `jsonwebtoken`). Password hashing: Node built-in `scrypt`, no package              | see package-lock      | Owner chose `@nestjs/jwt`; scrypt avoids a native bcrypt build                                            |
+| 2026-12-21 | Login storage     | Access token in memory, refresh token in an httpOnly cookie, admin user seeded in MongoDB (hashed); whole app protected       | none                  | Owner choice                                                                                              |
+| 2026-12-21 | Web login form    | `react-hook-form`, `@hookform/resolvers` declared in `apps/web` (already approved for the Notes plugin)                       | see package-lock      | Owner asked for react-hook-form validation; no new package                                                |
 
 ## Pending decisions (not installed)
 

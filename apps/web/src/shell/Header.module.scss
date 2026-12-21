@@ -3,10 +3,13 @@
   align-items: center;
   gap: 1rem;
   padding: 1.1rem 1.5rem 0;
+}
 
-  > :last-child {
-    margin-left: auto;
-  }
+.right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-left: auto;
 }
 
 .menu {
@@ -17,6 +20,7 @@
   cursor: pointer;
   color: var(--text);
 
+  // The sidebar is always visible on a wide screen, so the button only exists on small ones.
   @media (max-width: 860px) {
     display: inline-block;
   }

@@ -20,6 +20,7 @@ export const ErrorCode = {
   PluginDisabled: 'PLUGIN_DISABLED',
   PluginIncompatible: 'PLUGIN_INCOMPATIBLE',
   PluginFailed: 'PLUGIN_FAILED',
+  Unauthorized: 'UNAUTHORIZED',
   PermissionDenied: 'PERMISSION_DENIED',
   RateLimited: 'RATE_LIMITED',
   InternalError: 'INTERNAL_ERROR',
@@ -28,6 +29,7 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export const ERROR_HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   [ErrorCode.ValidationError]: 400,
+  [ErrorCode.Unauthorized]: 401,
   [ErrorCode.PermissionDenied]: 403,
   [ErrorCode.NotFound]: 404,
   [ErrorCode.PluginNotFound]: 404,

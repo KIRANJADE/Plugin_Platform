@@ -1,10 +1,11 @@
 import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { HostServices } from '../core/compose.js';
 import { HOST } from './tokens.js';
 import { toPluginView } from './views.js';
 import type { PluginView } from '@platform/plugin-sdk';
 
+@ApiBearerAuth()
 @ApiTags('plugins')
 @Controller('plugins')
 export class PluginsController {

@@ -4,6 +4,8 @@ import { MongoStatePort } from './adapters/mongo-state.port.js';
 import { MongoStoragePort } from './adapters/mongo-storage.port.js';
 import { readManifests } from './adapters/manifest-loader.js';
 import { FilePluginLoader } from './adapters/plugin-loader.js';
+import { AuthService } from './auth/auth.service.js';
+import { MongoAuthStore } from './auth/mongo-auth.store.js';
 import { loadConfig } from './config.js';
 import { loadEnvFile } from './env.js';
 import { composeHost } from './core/compose.js';
@@ -42,8 +44,23 @@ async function main(): Promise<void> {
   await registerAll(host, pluginsDir);
   await host.lifecycle.restoreEnabled();
 
+  const authStore = new MongoAuthStore(db);
+  await authStore.init();
+  const authService = new AuthService(
+    authStore,
+    {
+      accessSecret: config.JWT_ACCESS_SECRET,
+      refreshSecret: config.JWT_REFRESH_SECRET,
+      accessTtlSeconds: config.JWT_ACCESS_TTL_SECONDS,
+      refreshTtlSeconds: config.JWT_REFRESH_TTL_SECONDS,
+    },
+    logger,
+  );
+  await authService.ensureAdmin(config.ADMIN_USERNAME, config.ADMIN_PASSWORD);
+
   const app = await createApp({
     host,
+    auth: { service: authService, cookie: config.cookie },
     corsOrigins: config.CORS_ORIGINS,
     swagger: config.ENABLE_SWAGGER ?? config.NODE_ENV !== 'production',
     trustProxy: config.NODE_ENV === 'production',
