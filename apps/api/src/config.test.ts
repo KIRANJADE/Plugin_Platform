@@ -53,3 +53,11 @@ describe('auth settings', () => {
     expect(() => loadConfig({ ...base, JWT_ACCESS_TTL_SECONDS: '5' })).toThrow('JWT_ACCESS_TTL_SECONDS');
   });
 });
+
+describe('TRUST_PROXY_HOPS', () => {
+  it('defaults to 1 and accepts 0 to 5', () => {
+    expect(loadConfig(base).TRUST_PROXY_HOPS).toBe(1);
+    expect(loadConfig({ ...base, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(2);
+    expect(() => loadConfig({ ...base, TRUST_PROXY_HOPS: '9' })).toThrow('TRUST_PROXY_HOPS');
+  });
+});

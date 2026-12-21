@@ -31,6 +31,8 @@ const schema = z.object({
   /** First admin user, created on start when it does not exist yet. Change the password for a real deployment. */
   ADMIN_USERNAME: z.string().trim().min(1).max(50).default('Admin'),
   ADMIN_PASSWORD: z.string().min(8).max(128).default('Admin@1234'),
+  /** Proxies in front of the API in production: 1 = Render only, 2 = Vercel in front of Render. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   /** Use "none" when the web app and the API are on different sites (Vercel and Render). */
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
 });

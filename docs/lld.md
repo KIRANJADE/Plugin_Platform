@@ -304,7 +304,8 @@ See the brief section 12. Registry/lifecycle, event flow, API, circuit breaker a
 - Refresh token: 7 days (`JWT_REFRESH_TTL_SECONDS`), sent only as an `httpOnly` cookie with path `/api/auth`. Only its id (`jti`) is stored, never the token.
 - Rotation: each refresh token works once. Using an old one is treated as theft and revokes all sessions of that user.
 - "Remember me" decides if the cookie is a session cookie or lasts 7 days.
-- Cookie flags: `SameSite=Lax` locally; `SameSite=None; Secure` in production (web and API are on different sites). `COOKIE_SAMESITE` can override.
+- Cookie flags: `SameSite=Lax` locally; `SameSite=None; Secure` in production. `COOKIE_SAMESITE` can override.
+- Deployment: the web app calls `/api` on its own domain and Vercel rewrites it to Render (`vercel.json`), so the cookie is first-party. Calling Render directly from another site would need third-party cookies, which Safari and private windows block, and a reload would then sign the user out. `TRUST_PROXY_HOPS=2` makes the rate limiter see the real client address behind both proxies.
 
 **Routes.** `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Login is limited to 10 tries a minute per client. New error code `UNAUTHORIZED` (401). CORS now allows credentials for the allow-listed origin only.
 
@@ -316,4 +317,4 @@ See the brief section 12. Registry/lifecycle, event flow, API, circuit breaker a
 - `ProtectedRoute` wraps the shell: it shows a spinner while checking, and sends signed-out users to `/login`, then back to the page they wanted (only in-app paths are accepted).
 - `LoginPage`: react-hook-form with a zod schema (username 3 to 50 characters, password 8 to 128, both required), errors under each field, one general message for a wrong login, show or hide password, and a disabled button while sending. No OAuth, sign up or forgot password.
 
-**Limits.** One admin user and no user management. Two browser tabs refreshing at the same moment can trigger the reuse rule and sign the user out. Safari blocks the cross-site cookie, so a reload there needs a new sign in unless the API is served from the web domain.
+**Limits.** One admin user and no user management. Two browser tabs refreshing at the same moment can trigger the reuse rule and sign the user out. The Vercel proxy adds a hop and a long Render cold start can time out the first request.

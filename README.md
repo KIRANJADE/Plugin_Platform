@@ -86,8 +86,8 @@ Config in the repo: `vercel.json` (web build and SPA routing) and `render.yaml` 
 Steps, in this order:
 
 1. **Atlas**: Network Access allows `0.0.0.0/0` (Render's free tier has no fixed IP). Keep your connection string private.
-2. **Render**: New, Blueprint, pick this repo. It reads `render.yaml`. Set `MONGODB_URI` (your Atlas string), `ADMIN_PASSWORD` (your own) and `CORS_ORIGINS` (the Vercel URL, set after step 3; a temporary value is fine first). Deploy, then note the API URL.
-3. **Vercel**: Add New Project, import this repo, keep the root directory as the repo root (settings come from `vercel.json`). Add the environment variable `VITE_API_BASE_URL` = `<Render API URL>/api`. Deploy, then note the web URL.
+2. **Render**: New, Blueprint, pick this repo. It reads `render.yaml`. Set `MONGODB_URI` (your Atlas string), `ADMIN_PASSWORD` (your own) and `CORS_ORIGINS` (the Vercel URL, set after step 3; only needed if you call the API from another origin) and `TRUST_PROXY_HOPS` = `2`. Deploy, then note the API URL.
+3. **Vercel**: Add New Project, import this repo, keep the root directory as the repo root (settings come from `vercel.json`). Add the environment variable `VITE_API_BASE_URL` = `/api`. `vercel.json` forwards `/api/*` to the Render API (change the address in it if your Render URL differs), so the browser sees one site and the login cookie is a normal first-party cookie. Deploy, then note the web URL.
 4. **Render again**: set `CORS_ORIGINS` to the exact Vercel URL (no trailing slash) and redeploy.
 5. **Data**: run `npm run seed -w @platform/api` once with `MONGODB_URI` set (it is optional sample data and safe to repeat).
 
@@ -97,7 +97,7 @@ Costs and limits: Vercel Hobby, Render Free and Atlas M0 are free. The Render fr
 
 Teardown: delete the Render service, delete the Vercel project, then drop the database or the Atlas cluster.
 
-Render creates `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` for you (from `render.yaml`). Because Vercel and Render are different sites, the refresh cookie is `SameSite=None; Secure` in production. Browsers that block third-party cookies (Safari) will ask you to sign in again after a page reload; serving the API under the same domain as the web app fixes that.
+Render creates `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` for you (from `render.yaml`). The browser talks only to the Vercel address, which forwards `/api/*` to Render, so the refresh cookie is first-party and also works in Safari and private windows. Set `TRUST_PROXY_HOPS=2` on Render (two proxies in front) so rate limits use the real client address.
 
 ## Known limits
 

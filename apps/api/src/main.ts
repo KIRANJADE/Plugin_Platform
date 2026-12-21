@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     auth: { service: authService, cookie: config.cookie },
     corsOrigins: config.CORS_ORIGINS,
     swagger: config.ENABLE_SWAGGER ?? config.NODE_ENV !== 'production',
-    trustProxy: config.NODE_ENV === 'production',
+    trustProxy: config.NODE_ENV === 'production' ? config.TRUST_PROXY_HOPS : 0,
   });
   app.enableShutdownHooks();
   process.once('SIGTERM', () => void client.close());
